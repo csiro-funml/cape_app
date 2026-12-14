@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+.pytest_cache/
+.venv/
+
+# Frontend
+node_modules/
+dist/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Written by the start scripts: passwords, expert feedback and workspace IDs, and restart.sh's output
+/demo_passwords.env
+/event_logs/
+/nohup.out

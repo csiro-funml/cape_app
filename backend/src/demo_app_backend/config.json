@@ -1,0 +1,32 @@
+{
+  "demo_password": "cape-demo",
+  "password_header": "x-demo-password",
+  "cors_allow_origins": [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174"
+  ],
+  "cors_allow_credentials": true,
+  "cors_allow_methods": ["*"],
+  "cors_allow_headers": ["*"],
+  "discovery_method_options": ["linear", "arrowfm"],
+  "highlighting": {
+    "min_link_probability": 0.04
+  },
+  "session": {
+    "particles": 500,
+    "budget": 40,
+    "screen_k": 200,
+    "beta_edge": 10.0,
+    "beta_dir": 10.0,
+    "ess_threshold": 0.5,
+    "rejuvenate_steps": 10,
+    "max_parents": 3,
+    "corr_screen_k": 6,
+    "ridge": 0.001,
+    "bootstrap_n": null,
+    "seed": 123,
+    "discovery_method": "linear"
+  }
+}
