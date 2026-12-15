@@ -92,17 +92,10 @@ Every connected browser shows this progress. Only one discovery runs at a time: 
 
 ## Data upload
 
-On `/setup`, in **Next run**, select a CSV file
-and optional metadata in the **Data** step. The files are uploaded and checked straight away;
-inspect the retained column identifiers, display labels, missing-value counts, proposed
-preprocessing, and up to five standardized sample rows. This does not change the active run or
-call a discovery model. Changing either file uploads and checks the new selection; after an
-error, fix the file or use **Try again**. Continue to **Model and settings**, adjust the settings if needed,
-then check **Review and run** before clicking **Run causal discovery**. The action bar at the end
-of each step explains what is needed before continuing, including missing files or an unfinished upload check. Review the initial discovery graph, then give expert feedback on `/expert`.
-Use the same panel to upload another file. While an upload
-is active, changing parameters and rerunning without selecting a file reuses it and its
-preprocessing report; it is not uploaded again.
+The [user guide](../USER_GUIDE.md#start-a-run-in-setup) walks through uploading data and starting a run. Selecting
+files in Setup's **Data** step sends them to `POST /api/datasets/preview` straight away, and again whenever either
+file changes; the preview neither changes the active run nor calls ArrowFM. While an upload is active, rerunning with
+new settings without selecting a file reuses it and its preprocessing report; it is not uploaded again.
 
 CSV requirements:
 
@@ -147,12 +140,11 @@ rain,Rainfall,Wave 1,"Total rain, measured in millimetres."
 yield,Crop yield,Wave 2,Harvested crop weight.
 ```
 
-Select both files together in the data file picker, or attach the companion using
-**Metadata CSV (optional)**. Browsers cannot automatically read neighboring files.
+Browsers can't read neighbouring files, so the user selects the companion explicitly, either together with the data
+file or separately ([user guide](../USER_GUIDE.md#optional-names-and-descriptions-for-your-variables)).
 `Column` matches the original CSV header after trimming whitespace. `DAG node` becomes
-the display name in the graph, expert questions, and activity log. Hover or focus a graph
-node to see its `Description`; clicking or focusing a node also opens a persistent variable-details panel.
-System questions and manual reviews list both variables' descriptions under the pair. `Source sweep` is retained as metadata and is optional.
+the display name in the graph, expert questions, and activity log. `Description` is shown under questions and
+reviews and in the variable details. `Source sweep` is optional and retained as metadata only.
 
 Supplying metadata also selects the variables: data columns without a matching `Column`
 entry are discarded from the preview and discovery input. Matching is case-sensitive after
@@ -206,16 +198,10 @@ in the same transaction. Before the first upload there is nothing to restart: `P
 
 ## Expert feedback and revisions
 
-On the expert dashboard, click an existing link or select two variables directly on the main graph
-to review their relationship. **Review another link** starts a guided selection: the full graph
-appears, and the first variable is highlighted and numbered. Select it again to clear it, or use
-**Cancel selection** / Escape to return to the question. Selecting the second variable opens the
-review sidebar with the pair filled in; a visible edge is not required. Nodes and links also support
-keyboard selection with Tab and Enter / Space.
-Use **+** / **−** to zoom and scroll around a crowded graph; **Fit selected pair** frames the
-manual selection or current system question, and **Fit** shows all variables again. Expert node
-positions stay fixed within the displayed run while beliefs update; zoom and the fitted view persist.
-Click or keyboard-focus a variable to open its description below the graph.
+The [user guide](../USER_GUIDE.md#answer-questions-in-expert) describes how experts answer questions, review any pair,
+use Must hold, change reviews and finish. This section covers what it leaves out.
+
+### Graph display
 
 The graph layout (`layout.py`) places variables the model believes are linked close together: a spring layout
 refined with Kamada–Kawai (about 17% fewer edge crossings on synthetic data, averaged over seeds), stretched to fill
@@ -227,55 +213,32 @@ On desktop widths the expert dashboard fills the window: the graph takes the rem
 the sidebar scrolls on its own, with **Save answer** (then **Continue to next question**) kept in view. On short windows the graph
 keeps a minimum height and the area below the header scrolls.
 
-The same sidebar holds system questions and manual reviews. Guided questions use selectable
-answers followed by **Save answer**, including an explicit **Save skip**. Saving and moving on are separate
-steps: after a save the answered question stays on screen, read-only, with the
-confirmation and its effect on the model underneath, and the graph keeps showing that pair with its changed links
-highlighted. **Continue to next question** (or **Continue** after the last one) then shows the question the backend
-has already selected.
-Selecting an answer alone does not alter inference. **Open manual review for this pair** provides
-Must hold options and explicitly states that it does not use the system question budget. **Return to system question**
-leaves a manual review without consuming a question. On mobile, it becomes an expandable bottom
-panel so the graph remains available. **Question context / Whole graph** changes the graph view;
-**Less context / More context** adjusts the highlighted variables.
+Expert node positions stay fixed within the displayed run while beliefs update, and zoom and the fitted view persist.
+After a save, links whose probability moved by more than 5 percentage points (`CHANGED_LINK_THRESHOLD` in
+`workspace.js`) are highlighted: for system answers until **Continue**, for manual reviews briefly, and without
+animation when reduced motion is requested. The link for the pair just answered is drawn at full strength during the
+highlight, even when it falls outside the next question's context. A Must hold marker on the graph opens that pair's
+review, and **Search by name** matches display labels as well as original column names.
 
-**Search by name** remains available for crowded graphs, and the sidebar lets you change the pair.
-Search uses display labels and original column names;
-identifiers remain the original names even when labels repeat. The sidebar shows any recorded answer
-and expandable current structural probabilities. Saving a different judgment replaces that pair's earlier
-evidence. Saving the same judgment does nothing. “No direct link” means neither direction.
+### Questions and the budget
 
-**Suggestion** is the default and contributes probabilistic evidence. **Must hold** enforces
-a hard constraint on every candidate graph: require either direction, exclude both directions, or
-exclude one direction while allowing the reverse or no link under **Block a direction**.
-**Session reviews** lists suggestions, constraints, and skipped pairs and supports searching and editing.
-Click a graph constraint marker or **Edit** to revise, change mode, or remove an active review.
-Current probabilities include enforced constraints; **Required by expert** distinguishes a requirement
-from independent model evidence.
+- The backend chooses the next question when an answer is saved; **Continue to next question** only reveals it.
+  Choosing an answer without saving it changes nothing.
+- Only answers and skips to system-chosen questions use the budget. Manual reviews, Must hold rules, revisions and
+  removals are counted separately (`manual_count`) and stay available after the budget runs out. A manual review of
+  the current question's pair replaces that question without using a guided slot.
+- Saving the same judgment again does nothing. "No direct link" means neither direction.
+- Current probabilities include active Must hold constraints; **Required by expert** marks a link that a constraint
+  requires, as opposed to one the model's evidence supports.
 
-The acknowledgment appears under the question or review it belongs to, and remains visible even when a soft judgment does not make
-the selected edge appear. **See belief changes** compares probabilities before and after saving;
-visible links whose probability moved by more than 5 percentage points (`CHANGED_LINK_THRESHOLD` in `workspace.js`)
-highlight in orange (for system answers, until **Continue**; for manual reviews, briefly), labelled **Changed by last
-answer** in the legend (without animation when reduced motion is requested). The link for the pair just answered is drawn at
-full strength during the highlight, even when it falls outside the next question's context.
-**Guided review complete** groups the review counts with **Revisit skipped pairs**,
-**Review more links**, and **Export results**. Skipped-pair review opens a filtered list;
-**View all session reviews** restores the complete list.
-Volunteered answers, constraints, revisions, and removals have their own
-count and remain available after the system question budget is exhausted. Only answers and skips
-to system-selected questions consume that budget. The sidebar's **Question budget** panel shows questions used and left,
-next to how many of all variable pairs have a review, because the budget is usually far smaller than the
-number of pairs. When it runs out, the panel and the completion message say how many pairs still have no
-review and that manual reviews remain available. Volunteering an answer to the current question
-replaces that question without charging a guided slot.
+### Keyboard and screen readers
 
-The **Setup** tab groups settings into **Posterior inference**, **Expert evidence** and **Question selection**.
-Each setting (and Admin's display default) has a short description beneath it, linked to
-the input for screen readers. Draft changes apply
-when discovery starts; the shared run summary always describes the active run. Both Admin's **Restart run** and restarting with new
-settings confirm the number of active reviews and constraints that will be cleared for everyone.
-Help and confirmation dialogs contain keyboard focus, support Escape, and restore focus when closed.
+Graph nodes and links can be selected with Tab and Enter / Space, and Escape cancels a selection. Each Setup setting
+and Admin's display default has a description linked to its input for screen readers. Help and confirmation dialogs
+keep keyboard focus, close with Escape and restore focus when closed. Admin's **Restart run** and restarting with new
+settings both confirm how many reviews and constraints will be cleared for everyone.
+
+### Revisions
 
 There is one active answer per unordered pair in the shared session. Any connected expert can revise
 it. Changing mode or answer replaces that pair's previous review. A revision rebuilds the posterior
@@ -287,17 +250,11 @@ failed inference or replay leaves the live state intact. Dataset replacement and
 
 ### Finishing and results
 
-Experts do not need to review every pair or use the whole budget. **Finish and see results**, under every
-system question, and **See final results**, when guided questions are complete, open the run's final output
-in this browser:
-
-- **Learned graph:** the representative DAG (below) replaces the probability graph, with its link count.
-- **Still uncertain:** the `uncertain_pairs` from `/api/state` (see "How settled the model is"), most uncertain
-  first, each with its three probabilities and a **Review** button. Closing that review returns to the results.
-- Questions used, pairs reviewed, must-hold count, **Export results** and **Continue reviewing**.
-
-Finishing does not end or lock the shared session. The learned graph is fetched again whenever the run's
-revision changes, so it stays current if anyone keeps reviewing.
+The [user guide](../USER_GUIDE.md#finish-and-export-results) describes the results view. Its **Learned graph** is
+the representative DAG (below), and **Still uncertain** lists the `uncertain_pairs` from `/api/state` (see
+[How settled the model is](#how-settled-the-model-is)). Finishing only changes what that browser shows; it doesn't end
+or lock the shared session. The learned graph is fetched again whenever the run's revision changes, so it stays
+current if anyone keeps reviewing.
 
 ### Exporting the current graph
 

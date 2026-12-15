@@ -246,7 +246,8 @@ The pair opens as a **Manual review** in the right-hand panel. The pair doesn't 
    - **Suggestion** (the default), which counts as evidence, like an answer to a system question.
    - **Must hold**, which makes it a rule that every candidate graph must follow. Use it for relationships you're
      certain of, such as "age is not caused by anything in this study". **Block a direction** rules out one direction
-     only, while allowing the reverse or no link.
+     only, while allowing the reverse or no link. Saving one takes longer the more answers the run has, so add the
+     ones you're sure of early (see [Changing or removing a review](#changing-or-removing-a-review)).
 3. Choose **Save suggestion** or **Save constraint**.
 
 Manual reviews never use the question budget, and stay available after it runs out. **Return to system question**
@@ -262,6 +263,19 @@ Each pair has at most one active review per run, and any expert on the same link
 **Session reviews**, find the pair and choose **Edit**, or select the pair on the graph again. Saving a different
 answer replaces the earlier one, and you can also remove a review completely. The Admin activity log keeps the full
 history.
+
+> **Warning: changes and Must hold rules get slower as a run goes on.** Changing or removing a review, and saving
+> any Must hold rule, makes the demo recalculate the model from every answer given so far. With the default settings
+> on a typical laptop that takes roughly a second per earlier answer: about half a minute after 40 answers, and up to
+> a couple of minutes for a Must hold rule. New answers and new suggestions stay quick.
+>
+> - **You** see **Updating the graph…** with the time elapsed. Wait for it to finish.
+> - **Everyone else on the same link** waits too. Their page may show **Connection interrupted** until it finishes,
+>   then reconnects by itself. An answer they save in the meantime may be refused with "The shared session
+>   changed"; they should check the question and save it again.
+>
+> In a live session, add the Must hold rules you're sure of near the start, before many questions are answered,
+> and leave larger corrections for a quiet moment.
 
 When the question budget runs out, the panel shows **Guided review complete**, with **Revisit skipped pairs**,
 **Review more links** and **Export results**.
@@ -337,5 +351,7 @@ Open the Admin link, enter the admin password and choose **Unlock Admin**.
 | Discovery fails with an ArrowFM error | The server can't run ArrowFM: it isn't installed, or it couldn't download its weights. The active run is unaffected. Whoever runs the demo can fix it (see [INSTALL.md](INSTALL.md#troubleshooting)). |
 | A Must hold review won't save | Together with other Must hold rules it would make a cycle, which the message names. See [Review any relationship yourself](#review-any-relationship-yourself). |
 | The graph or question changed without you doing anything | Someone else on the same link answered or changed a review. Everyone on a link shares one run. |
+| **Updating the graph…** runs for a minute or more | Someone changed or removed a review, or saved a Must hold rule, late in the run. These take longer the more answers there are. Wait for it to finish (see [Changing or removing a review](#changing-or-removing-a-review)). |
+| **Connection interrupted** appears for a while, then goes away | Another expert's change is being applied, and everyone on the link waits until it's done. If an answer you saved meanwhile was refused with "The shared session changed", check the question and save it again. If the message doesn't go away after a few minutes, use **Retry connection** or ask whoever runs the demo. |
 | Admin isn't in the navigation | Open the Admin link directly and enter the admin password. |
 | The page can't connect on a workspace link | The workspace ID in the link is wrong, or the demo isn't running. Check the link with whoever runs the demo. |
