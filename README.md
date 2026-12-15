@@ -17,7 +17,8 @@ You need Python 3.11 or newer, Node.js 18, 20 or 22+ with npm, and network acces
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu  # Linux: skips 4 GB of CUDA libraries
+# Linux without an NVIDIA GPU only: CPU-only PyTorch, a much smaller download. Skip this line on macOS or to use a GPU.
+.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -e './backend[dev]'
 (cd frontend && npm ci)
 ./start_demo.sh
@@ -41,6 +42,13 @@ The demo password defaults to `cape-demo`. Set `CAPE_DEMO_PASSWORD` to choose yo
 and has its own password, `CAPE_DEMO_ADMIN_PASSWORD`. Without one, the script makes a new random admin password
 each time it starts. Regular users don't see the Admin link: open `/admin` directly and enter the admin password to
 unlock it for that browser tab.
+
+**Change the demo password before anyone else can reach the demo.** `cape-demo` is published in this repository,
+and the frontend listens on every network interface by default (`CAPE_DEMO_FRONTEND_HOST=0.0.0.0`), so anyone who can
+reach this machine on port 5173 can open it. Set `CAPE_DEMO_PASSWORD`, or set `CAPE_DEMO_FRONTEND_HOST=127.0.0.1` to
+accept connections from this machine only. Browsers send the password with every request, so serve the demo over
+HTTPS when it is reachable from the internet, for example with the Caddy setup under
+[Access check page](#access-check-page).
 
 To keep both passwords in one place, put them in `demo_passwords.env` in this folder, one `KEY=value` per line
 without quotes. The file is git-ignored; never commit it. Environment variables of the same name override it.

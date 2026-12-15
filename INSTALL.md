@@ -27,7 +27,7 @@ this file.
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-# On Linux without an NVIDIA GPU: CPU-only PyTorch, a much smaller download. Skip this line to use a GPU.
+# Linux without an NVIDIA GPU only: CPU-only PyTorch, a much smaller download. Skip this line on macOS or to use a GPU.
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -e './backend[dev]'
 
@@ -51,11 +51,25 @@ Some notes on these commands:
 
 ### Updating an existing installation
 
-After pulling a new version, rerun the install commands above with the venv active: the `pip install` lines and
-`npm ci`. In particular, versions before ArrowFM became the only discovery model installed it only as an option, so a
-venv from then lacks it. The backend package was also renamed from `demo-app-backend` to `cape-wellbeing`; remove
-the old one with `pip uninstall demo-app-backend`. If you point `CAPE_DEMO_CONFIG` at your own config file, remove
-any session fields the backend reports as unknown when it starts, such as `discovery_method` or `max_parents`.
+After pulling a new version, run these from this folder with the venv active:
+
+```bash
+pip uninstall -y demo-app-backend              # the backend's old name; pip skips it if it isn't installed
+rm -rf backend/src/demo_app_backend.egg-info   # its leftover metadata, which pip can't remove
+pip install -e './backend[dev]'
+(cd frontend && npm ci)
+```
+
+- **Remove the old package first.** The backend was renamed from `demo-app-backend` to `cape-wellbeing`. An editable
+  install of the old name also left a `demo_app_backend.egg-info` folder in `backend/src`, and pip keeps listing the
+  old package while that folder exists, even after `pip uninstall`. Until both are gone, every `pip install` prints a
+  dependency-conflict `ERROR` about it. The install still succeeds, but the message looks like a failure. Both lines
+  do nothing on a fresh clone.
+- **On Linux, run the CPU-only PyTorch line from [Install](#install) first.** Versions before ArrowFM became the only
+  discovery model installed it only as an option, so an older venv may not have PyTorch yet. Without that line, pip
+  fetches the default build with its CUDA libraries.
+- **If you point `CAPE_DEMO_CONFIG` at your own config file,** remove any session fields the backend reports as
+  unknown when it starts, such as `discovery_method` or `max_parents`.
 
 ## Check the installation
 
@@ -122,4 +136,5 @@ to install these: the start scripts run Vite with Node directly.
 | The browser shows `Blocked request. This host (...) is not allowed` | Your proxy passes on the public host name. Set `CAPE_DEMO_ALLOWED_HOSTS` to it, or make the proxy rewrite the Host header to `localhost:5173` |
 | Discovery fails with `ArrowFM is not installed` | The venv predates ArrowFM becoming required. Rerun `pip install -e './backend[dev]'` (see [Updating an existing installation](#updating-an-existing-installation)) |
 | Discovery fails with `Failed to initialize ArrowFM` | It downloads its weights from Hugging Face on first use. Check that the backend's machine can reach `huggingface.co` |
+| pip reports `demo-app-backend 0.1.0 requires fastapi==0.108.0, but you have ...` | Leftovers of the backend's old name. Run the `pip uninstall` and `rm -rf` lines from [Updating an existing installation](#updating-an-existing-installation); this works after the update too |
 | `pip install` downloads several GB of `nvidia-*` packages | That is the default Linux PyTorch build. Install the CPU-only build first, as shown in [Install](#install) |
