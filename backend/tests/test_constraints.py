@@ -7,16 +7,14 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from demo_app_backend import constraints as constraint_module, main
-from demo_app_backend.arrowfm_prior import ArrowDiscovery
-from demo_app_backend.cape.dag_ops import is_acyclic
-from demo_app_backend.config import DemoConfig
-from demo_app_backend.constraints import (
+from cape_wellbeing import constraints as constraint_module, main
+from cape_wellbeing.arrowfm_prior import ArrowDiscovery
+from cape_wellbeing.cape.dag_ops import is_acyclic
+from cape_wellbeing.constraints import (
     arrow_order_proposal, conditioned_particles, constraint_mask, forced_skeleton,
 )
-from demo_app_backend.csv_upload import load_csv_dataset
-from demo_app_backend.exploration import arrow_block_distribution, fresh_log_acceptance
-from demo_app_backend.session import CapeDemoSession
+from cape_wellbeing.exploration import arrow_block_distribution, fresh_log_acceptance
+from cape_wellbeing.session import CapeDemoSession
 from test_feedback import DATA, arrow_session, enumerated_reference, submit
 
 
@@ -39,7 +37,7 @@ def test_hard_requirement_recovers_empty_pool_even_with_exploration_disabled(arr
     s = arrow_session
     s.config = replace(s.config, rejuvenate_steps=0)
     # Hard evidence is an indicator; it must not also multiply a soft likelihood.
-    with mock.patch("demo_app_backend.cape.particle_posterior.ParticlePosterior.reweight",
+    with mock.patch("cape_wellbeing.cape.particle_posterior.ParticlePosterior.reweight",
                     side_effect=AssertionError("hard evidence passed to soft likelihood")):
         state = hard(s)
     assert_valid(s)
@@ -127,13 +125,13 @@ def test_failed_constraint_initialization_and_removal_roll_back(arrow_session):
     s = arrow_session
     hard(s)
     before = s.state()
-    with mock.patch("demo_app_backend.session.conditioned_particles", side_effect=ValueError("failed")):
+    with mock.patch("cape_wellbeing.session.conditioned_particles", side_effect=ValueError("failed")):
         with pytest.raises(ValueError, match="failed"):
             hard(s, answer=1)
     assert s.state() == before
     submit(s, source="b", target="c")
     before = s.state()
-    with mock.patch("demo_app_backend.session.explore", side_effect=ValueError("failed")):
+    with mock.patch("cape_wellbeing.session.explore", side_effect=ValueError("failed")):
         with pytest.raises(ValueError, match="failed"):
             remove(s)
     assert s.state() == before
@@ -171,30 +169,6 @@ def test_constraints_api_guards_modes_and_removal(arrow_session, monkeypatch):
     assert response.status_code == 200 and not response.json()["hard_constraints"]
     assert client.post("/api/feedback", json=payload).json()["manual_count"] == 2
     assert client.post("/api/feedback", json={**payload, "run_id": "old"}).status_code == 409
-
-
-def test_bootstrap_conditioning_and_known_unsupported_requirement():
-    bundle = load_csv_dataset(DATA, "data.csv")
-    s = CapeDemoSession(DemoConfig(particles=6, max_parents=1, rejuvenate_steps=1), bundle)
-    state = hard(s)
-    assert_valid(s)
-    assert state["inference"]["constraint_sampler"] == "bootstrap_rejection"
-    s = CapeDemoSession(DemoConfig(particles=6, max_parents=0), bundle)
-    before = s.state()
-    with pytest.raises(ValueError, match="maximum parents"):
-        hard(s)
-    assert s.state() == before
-    assert hard(s, answer=2)["hard_constraints"]
-
-
-def test_bootstrap_sampling_limit_is_not_reported_as_impossibility(monkeypatch):
-    s = CapeDemoSession(DemoConfig(particles=4, max_parents=1), load_csv_dataset(DATA, "data.csv"))
-    before = s.state()
-    monkeypatch.setattr(constraint_module, "BOOTSTRAP_CONSTRAINT_MAX_PROPOSALS", 3)
-    with mock.patch.object(type(s.discovery), "sample", return_value=(np.zeros((3, 3)), None)):
-        with pytest.raises(ValueError, match="sampling limit does not prove"):
-            hard(s)
-    assert s.state() == before
 
 
 def test_constrained_kernels_preserve_exact_joint_posterior():

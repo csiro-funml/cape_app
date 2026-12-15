@@ -6,9 +6,8 @@ import numpy as np
 
 
 _ARROWFM_INSTALL_HINT = (
-    "The 'arrowfm' discovery method requires the optional ArrowFM package. "
-    "Install it from the demo's folder with: pip install -e './backend[arrowfm]' "
-    '(or pip install "arrowfm @ git+https://github.com/ryan-thompson/arrowfm.git"). '
+    "ArrowFM is not installed. Reinstall the backend from the demo's folder with: pip install -e ./backend "
+    "(see INSTALL.md). "
     "ArrowFM also downloads pretrained weights from Hugging Face at runtime, "
     "so the machine running the backend needs network access the first time it is used."
 )

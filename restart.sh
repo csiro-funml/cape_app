@@ -4,10 +4,10 @@
 set -u
 cd "$(dirname "$0")"
 
-DEMO_PROCESSES="start_demo.sh|uvicorn demo_app_backend|node_modules/.bin/vite"
+DEMO_PROCESSES="start_demo.sh|uvicorn cape_wellbeing|node_modules/.bin/vite"
 
 pkill -f start_demo.sh
-pkill -f "uvicorn demo_app_backend"
+pkill -f "uvicorn cape_wellbeing"
 pkill -f "node_modules/.bin/vite"   # also a dev server left over from an older start_demo.sh
 
 # Wait for the old run to exit; starting earlier makes the new run think the old one is still up.

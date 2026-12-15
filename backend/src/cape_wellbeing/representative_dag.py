@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from demo_app_backend.cape.dag_ops import is_acyclic
+from cape_wellbeing.cape.dag_ops import is_acyclic
 
 
 TIE_TOLERANCE = 1e-12
@@ -15,8 +15,7 @@ def posterior_medoid(particles, weights):
     With marginal P_ij, a candidate A has risk sum(A*(1-P) + (1-A)*P).
     This is the weighted pairwise disagreement objective in O(S*d*d), without
     constructing all S*S distances. A reversal costs two edge disagreements.
-    Duplicate particles contribute their full combined mass. Magnitudes of
-    bootstrap regression coefficients are not part of this structural loss.
+    Duplicate particles contribute their full combined mass.
     """
     graphs = np.asarray(particles)
     weights = np.asarray(weights, dtype=float)

@@ -8,17 +8,17 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from demo_app_backend import arrowfm_prior, main
-from demo_app_backend.arrowfm_prior import ArrowDiscovery, ArrowFmDiscoveryResult, orient_skeleton
-from demo_app_backend.cape.dag_ops import is_acyclic
-from demo_app_backend.cape.likelihood import answer_log_probabilities
-from demo_app_backend.cape.particle_posterior import ParticlePosterior
-from demo_app_backend.config import DemoConfig
-from demo_app_backend.csv_upload import load_csv_dataset
-from demo_app_backend.exploration import (
+from cape_wellbeing import main, session as session_module
+from cape_wellbeing.arrowfm_prior import ArrowDiscovery, ArrowFmDiscoveryResult, orient_skeleton
+from cape_wellbeing.cape.dag_ops import is_acyclic
+from cape_wellbeing.cape.likelihood import answer_log_probabilities
+from cape_wellbeing.cape.particle_posterior import ParticlePosterior
+from cape_wellbeing.config import DemoConfig
+from cape_wellbeing.csv_upload import load_csv_dataset
+from cape_wellbeing.exploration import (
     LINKED, ExpertHistoryLikelihood, arrow_block_distribution, explore, fresh_log_acceptance,
 )
-from demo_app_backend.session import CapeDemoSession, StaleFeedbackError
+from cape_wellbeing.session import CapeDemoSession, StaleFeedbackError
 
 
 DATA = b"a,b,c\n1,3,4\n2,1,2\n3,5,7\n4,2,3\n5,6,9\n"
@@ -37,9 +37,9 @@ def arrow_session(monkeypatch):
             orders=[np.arange(3) for _ in range(S)], discovery=discovery,
         )
 
-    monkeypatch.setattr(arrowfm_prior, "make_q0_particles_arrowfm", discover)
+    monkeypatch.setattr(session_module, "make_q0_particles_arrowfm", discover)
     session = CapeDemoSession(
-        DemoConfig(discovery_method="arrowfm", particles=40, rejuvenate_steps=1,
+        DemoConfig(particles=40, rejuvenate_steps=1,
                    beta_edge=2, beta_dir=2, ess_threshold=0, budget=1, seed=17),
         load_csv_dataset(DATA, "feedback.csv"),
     )
@@ -138,7 +138,7 @@ def test_failed_revision_preserves_entire_session(arrow_session, monkeypatch):
     weights, graphs, orders = session.posterior.weights.copy(), np.array(session.posterior.particles), np.array(session.orders)
     rng_state = session.rng.bit_generator.state
     request_id = uuid4().hex
-    with mock.patch("demo_app_backend.session.explore", side_effect=ValueError("inference failed")):
+    with mock.patch("cape_wellbeing.session.explore", side_effect=ValueError("inference failed")):
         with pytest.raises(ValueError, match="inference failed"):
             submit(session, answer=2, request_id=request_id)
     assert session.state() == before
@@ -224,11 +224,11 @@ def test_guided_idempotency_does_not_answer_next_pair(arrow_session):
     assert len(session.history) == 1
 
 
-def test_bootstrap_reports_unrepresented_feedback_honestly():
-    session = CapeDemoSession(DemoConfig(particles=12, max_parents=0, rejuvenate_steps=3),
-                              load_csv_dataset(DATA, "data.csv"))
+def test_unrepresented_feedback_is_reported_honestly(arrow_session):
+    # Without exploration nothing can add the link the expert asserts, and the state says so.
+    session = arrow_session
+    session.config = replace(session.config, rejuvenate_steps=0)
     state = submit(session)
-    assert state["inference"]["fresh_proposals"] > 0
     assert state["inference"]["unrepresented"]
     assert state["marginals"][0][1] == 0
     assert state["active_feedback"][0]["answer"] == 0

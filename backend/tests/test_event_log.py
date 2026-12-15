@@ -6,12 +6,12 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from demo_app_backend import main
-from demo_app_backend.config import (
+from cape_wellbeing import main
+from cape_wellbeing.config import (
     ADMIN_PASSWORD_HEADER, DEFAULT_WORKSPACE_ID, EVENT_LOG_DIR_ENV_VAR, WORKSPACE_ID_ENV_VAR, load_backend_config,
 )
-from demo_app_backend.event_log import EventLog
-from demo_app_backend.session import CapeDemoSession, DemoConfig
+from cape_wellbeing.event_log import EventLog
+from cape_wellbeing.session import CapeDemoSession, DemoConfig
 from sample_data import sample_bundle
 
 SMALL = {"particles": 10, "screen_k": 5, "budget": 2}

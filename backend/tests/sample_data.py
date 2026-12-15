@@ -1,8 +1,8 @@
 """A small synthetic observational dataset for tests, uploaded the same way as a user's CSV."""
 import numpy as np
 
-from demo_app_backend.csv_upload import load_csv_dataset
-from demo_app_backend.datasets import DatasetBundle
+from cape_wellbeing.csv_upload import load_csv_dataset
+from cape_wellbeing.datasets import DatasetBundle
 
 
 def sample_csv(rows: int = 300, variables: int = 10, seed: int = 0) -> bytes:

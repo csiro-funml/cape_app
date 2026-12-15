@@ -33,8 +33,7 @@ def compute_layout(
     """Force-directed node layout driven by posterior edge marginals.
 
     Unlike a layered/topological layout, this makes no acyclicity assumption and
-    has no dependency on any ground-truth DAG - only the discovered edge_marginals
-    matrix. Nodes that the posterior currently believes are more likely connected
+    depends only on the edge_marginals matrix. Nodes that the posterior currently believes are more likely connected
     (in either direction) are placed closer together. Kamada-Kawai (seeded from
     the spring layout or the previous positions) gives fewer edge crossings than
     a spring layout alone. The result is stretched to fill the canvas and nodes

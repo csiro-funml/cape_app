@@ -4,9 +4,9 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from demo_app_backend import main
-from demo_app_backend.config import ADMIN_PASSWORD_ENV_VAR, ADMIN_PASSWORD_HEADER, load_backend_config
-from demo_app_backend.session import CapeDemoSession, DemoConfig
+from cape_wellbeing import main
+from cape_wellbeing.config import ADMIN_PASSWORD_ENV_VAR, ADMIN_PASSWORD_HEADER, load_backend_config
+from cape_wellbeing.session import CapeDemoSession, DemoConfig
 from sample_data import sample_bundle
 
 

@@ -5,12 +5,12 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from demo_app_backend import main
-from demo_app_backend.cape.dag_ops import is_acyclic
-from demo_app_backend.cape.particle_posterior import ParticlePosterior
-from demo_app_backend.constraints import constraint_mask
-from demo_app_backend.representative_dag import posterior_medoid
-from demo_app_backend.session import StaleFeedbackError
+from cape_wellbeing import main
+from cape_wellbeing.cape.dag_ops import is_acyclic
+from cape_wellbeing.cape.particle_posterior import ParticlePosterior
+from cape_wellbeing.constraints import constraint_mask
+from cape_wellbeing.representative_dag import posterior_medoid
+from cape_wellbeing.session import StaleFeedbackError
 from test_feedback import arrow_session, submit
 
 

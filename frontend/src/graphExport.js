@@ -60,7 +60,7 @@ export function buildGraphExport(state, displayed, { contextThreshold = null, qu
     schema_version: 1, kind: "cape_posterior_belief_snapshot", exported_at: exportedAt,
     run_id: state.run_id, revision: state.revision,
     dataset: { id: state.dataset?.id, name: state.dataset?.name, observations: state.dataset?.samples, variables: state.nodes.length },
-    discovery_method: state.discovery?.method,
+    discovery_method: "arrowfm",
     counts: { guided_round: state.guided_round, guided_budget: state.budget, manual_updates: state.manual_count },
     graph: { kind: "displayed_posterior_overview", view: displayed.type, is_single_dag: false,
       context_threshold: displayed.type === "context" ? contextThreshold : null,

@@ -84,7 +84,7 @@ fi
 
 PYTHON_BIN="$(command -v python3 || command -v python)"
 
-if ! "${PYTHON_BIN}" -c 'import demo_app_backend, uvicorn' >/dev/null 2>&1; then
+if ! "${PYTHON_BIN}" -c 'import cape_wellbeing, uvicorn' >/dev/null 2>&1; then
   echo "Could not import the demo backend with ${PYTHON_BIN}." >&2
   echo "Install it (see INSTALL.md), for example:" >&2
   echo "  python3 -m venv /tmp/cape-demo-venv-${USER_NAME}" >&2
@@ -149,7 +149,7 @@ trap cleanup INT TERM EXIT
 
 start_backend() {
   local port="$1" log="$2" workspace_id="${3:-}"
-  CAPE_DEMO_WORKSPACE_ID="${workspace_id}" "${PYTHON_BIN}" -m uvicorn demo_app_backend.main:app \
+  CAPE_DEMO_WORKSPACE_ID="${workspace_id}" "${PYTHON_BIN}" -m uvicorn cape_wellbeing.main:app \
     --host "${BACKEND_HOST}" \
     --port "${port}" \
     >"${log}" 2>&1 &

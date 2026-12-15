@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from demo_app_backend.uncertainty import UNCERTAIN_LINK_CONFIDENCE, link_uncertainty, uncertain_pairs
+from cape_wellbeing.uncertainty import UNCERTAIN_LINK_CONFIDENCE, link_uncertainty, uncertain_pairs
 from test_feedback import arrow_session
 
 

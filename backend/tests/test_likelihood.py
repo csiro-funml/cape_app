@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from demo_app_backend.cape.likelihood import answer_log_probabilities, answer_probabilities
+from cape_wellbeing.cape.likelihood import answer_log_probabilities, answer_probabilities
 
 I_TO_J, J_TO_I, NONE = 0, 1, 2
 

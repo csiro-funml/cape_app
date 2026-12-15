@@ -8,20 +8,19 @@ from typing import Literal
 from fastapi import File, Form, Query, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
-from demo_app_backend.config import (
+from cape_wellbeing.config import (
     ADMIN_PASSWORD_HEADER,
     DemoConfig,
     HighlightingConfig,
     dataclass_from_mapping,
     load_backend_config,
-    validate_discovery_method,
 )
-from demo_app_backend.session import CapeDemoSession, DiscoveryInProgressError, StaleFeedbackError
-from demo_app_backend.csv_upload import MAX_CSV_BYTES, load_csv_dataset
-from demo_app_backend.column_metadata import apply_column_metadata
-from demo_app_backend.dataset_preview import dataset_preview
-from demo_app_backend.constraints import ConstraintConflictError
-from demo_app_backend.event_log import EventLog
+from cape_wellbeing.session import CapeDemoSession, DiscoveryInProgressError, StaleFeedbackError
+from cape_wellbeing.csv_upload import MAX_CSV_BYTES, load_csv_dataset
+from cape_wellbeing.column_metadata import apply_column_metadata
+from cape_wellbeing.dataset_preview import dataset_preview
+from cape_wellbeing.constraints import ConstraintConflictError
+from cape_wellbeing.event_log import EventLog
 
 
 backend_config = load_backend_config()
@@ -43,7 +42,7 @@ def _logged_feedback(payload: BaseModel | None, state: dict) -> dict:
 def _logged_run(state: dict) -> dict:
     # Feedback names its run only by run_id; this records which data and settings that run used.
     event_log.write("run_started", run_id=state["run_id"], dataset=state["dataset"], settings=state["settings"],
-                    discovery=state["discovery"], metrics=state["metrics"], first_query=state["current_query"])
+                    metrics=state["metrics"], first_query=state["current_query"])
     return state
 
 
@@ -77,7 +76,6 @@ def _state_with_backend_config(state: dict) -> dict:
         "highlighting": highlighting_config,
         "config": {
             "source": backend_config.config_path,
-            "discovery_method_options": list(backend_config.discovery_method_options),
             "session": session_config,
             "highlighting": highlighting_config,
         },
@@ -123,9 +121,7 @@ class ResetRequest(BaseModel):
 def _validated_session_config(values: dict) -> DemoConfig:
     if not isinstance(values, dict):
         raise ValueError("session must be a JSON object")
-    config = dataclass_from_mapping(DemoConfig, values, "session")
-    validate_discovery_method(config.discovery_method, backend_config.discovery_method_options)
-    return config
+    return dataclass_from_mapping(DemoConfig, values, "session")
 
 
 def _apply_config_update(payload: ConfigUpdateRequest) -> dict:

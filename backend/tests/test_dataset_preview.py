@@ -4,8 +4,8 @@ from unittest import mock
 import numpy as np
 import pytest
 
-from demo_app_backend import main
-from demo_app_backend.csv_upload import MAX_CSV_BYTES, load_csv_dataset
+from cape_wellbeing import main
+from cape_wellbeing.csv_upload import MAX_CSV_BYTES, load_csv_dataset
 from test_csv_upload import client, upload
 
 
@@ -25,7 +25,7 @@ def test_preview_is_read_only_bounded_and_does_not_run_discovery(client):
     before = deepcopy(main.session.state())
     rng = deepcopy(main.session.rng.bit_generator.state)
     with mock.patch.object(main.session, "reset", side_effect=AssertionError("Preview must not start a run")), \
-         mock.patch("demo_app_backend.session.make_q0_particles_bootstrap", side_effect=AssertionError("No discovery")):
+         mock.patch("cape_wellbeing.session.make_q0_particles_arrowfm", side_effect=AssertionError("No discovery")):
         response = preview(client)
     assert response.status_code == 200, response.text
     result = response.json()
@@ -79,11 +79,9 @@ def test_preview_without_metadata_preserves_original_identifiers(client):
     assert result["dataset"]["metadata_file"] is None
 
 
-@pytest.mark.parametrize("method", ["linear", "arrowfm"])
-def test_metadata_filters_preview_samples_and_discovery_input_identically(client, method):
-    from dataclasses import replace
-    from test_csv_upload import MIXED_CSV, METADATA as SELECTION_METADATA, CONFIG
-    from demo_app_backend.session import make_q0_particles_bootstrap
+def test_metadata_filters_preview_samples_and_discovery_input_identically(client):
+    from test_csv_upload import MIXED_CSV, METADATA as SELECTION_METADATA
+    from cape_wellbeing.session import make_q0_particles_arrowfm
 
     before = deepcopy(main.session.state())
     result = preview(client, content=MIXED_CSV, metadata=SELECTION_METADATA).json()
@@ -93,18 +91,8 @@ def test_metadata_filters_preview_samples_and_discovery_input_identically(client
         "name": "temperature", "reason": "not_in_metadata",
     }
     assert main.session.state() == before
-    def arrow_stub(X, S, seed, **kwargs):
-        from demo_app_backend.arrowfm_prior import ArrowDiscovery, ArrowFmDiscoveryResult
-        distribution = ArrowDiscovery(np.full((X.shape[1], X.shape[1]), .3), np.zeros(X.shape[1]))
-        rng = np.random.default_rng(seed)
-        samples = [distribution.sample(rng) for _ in range(S)]
-        return ArrowFmDiscoveryResult(particles=[item[0] for item in samples],
-                                      orders=[item[1] for item in samples], discovery=distribution)
-
-    path, generator = ("demo_app_backend.session.make_q0_particles_bootstrap", make_q0_particles_bootstrap) if method == "linear" else ("demo_app_backend.arrowfm_prior.make_q0_particles_arrowfm", arrow_stub)
-    with mock.patch(path, wraps=generator) as discovery:
-        response = upload(client, content=MIXED_CSV, config=replace(CONFIG, discovery_method=method),
-                          metadata=("observations_metadata.csv", SELECTION_METADATA, "text/csv"))
+    with mock.patch("cape_wellbeing.session.make_q0_particles_arrowfm", wraps=make_q0_particles_arrowfm) as discovery:
+        response = upload(client, content=MIXED_CSV, metadata=("observations_metadata.csv", SELECTION_METADATA, "text/csv"))
     assert response.status_code == 200, response.text
     assert discovery.call_count == 1
     np.testing.assert_array_equal(discovery.call_args.args[0], result["sample_rows"])

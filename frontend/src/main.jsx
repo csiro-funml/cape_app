@@ -5,7 +5,7 @@ import { buildGraphExport, downloadGraphFile, graphExportCsv, graphExportFilenam
 import MetricCharts from "./MetricCharts.jsx";
 import useWorkspaceNavigation from "./useWorkspaceNavigation.js";
 import { contextSliderNote, contextThresholdRange, defaultContextThreshold, DEFAULT_MIN_LINK_PROBABILITY, edgeProbability, graphDisplay, isQueryPair, sliderValueToThreshold, thresholdToSliderValue } from "./questionContext.js";
-import { SETTING_GROUPS, visibleSessionFields, reviewLink, readReviewLink, workspaceBase, runStatus, ACTIVITY_FILTERS, matchesActivity, sessionReviews, graphBounds, discoveryProgressText, uncertaintyChange, uncertaintySinceDiscovery, formatPercent, budgetSummary, twoStepAnswer, revealedEdges, REVEAL_FRAMES, shortLabel } from "./workspace.js";
+import { SETTING_GROUPS, reviewLink, readReviewLink, workspaceBase, runStatus, ACTIVITY_FILTERS, matchesActivity, sessionReviews, graphBounds, uncertaintyChange, changedLinks, uncertaintySinceDiscovery, formatPercent, budgetSummary, twoStepAnswer, revealedEdges, REVEAL_FRAMES, shortLabel } from "./workspace.js";
 import "./styles.css";
 
 // Empty for a single demo; /w/<id> when start_multi_demo.sh gives each user their own backend.
@@ -30,10 +30,6 @@ const SESSION_FIELDS = [
   { key: "beta_dir", type: "float", min: 0, help: "How strongly an answer about a link’s direction moves the model. Higher treats the expert as more reliable." },
   { key: "ess_threshold", type: "float", min: 0, max: 1, help: "Resample the candidate graphs when their effective number falls below this fraction of all of them. 0 never resamples." },
   { key: "rejuvenate_steps", type: "int", min: 0, help: "Exploration sweeps after each answer, proposing new candidate graphs that fit the answers so far. 0 turns exploration off." },
-  { key: "max_parents", type: "int", min: 0, help: "Most direct causes any variable can have in a candidate graph." },
-  { key: "corr_screen_k", type: "int", min: 1, help: "How many of the most correlated earlier variables are considered as possible causes of each variable." },
-  { key: "ridge", type: "float", min: 0, help: "Regularization for the regression that fits each variable’s causes. Larger values shrink weak links towards zero." },
-  { key: "bootstrap_n", type: "nullableInt", min: 1, help: "Rows resampled (with replacement) to fit each candidate graph. Leave blank to use the number of observations." },
   { key: "seed", type: "int", help: "Random seed for discovery and inference. The same seed and settings reproduce a run." },
 ];
 
@@ -315,7 +311,7 @@ function ConnectionStatus({ connection, operation, progress = null, busy, refres
       <button type="button" disabled={busy} onClick={() => refresh({ force: true, keepError: true })}>Retry connection</button>
     </> : null}
     {shown ? <div className="operation-progress"><span className="spinner" aria-hidden="true" /><span role="status">{shown.label}…</span>
-      {progress ? <span className="operation-detail">{discoveryProgressText(progress)}</span> : null}
+      {progress ? <span className="operation-detail">{progress.stage}</span> : null}
       {shown.started ? <ElapsedTime started={shown.started} /> : null}</div> : null}
   </div>;
 }
@@ -323,10 +319,7 @@ function ConnectionStatus({ connection, operation, progress = null, busy, refres
 function DiscoveryProgress({ progress }) {
   if (!progress) return null;
   return <div className="discovery-progress">
-    <p>{discoveryProgressText(progress)}</p>
-    {progress.total ? <div className="bar" role="progressbar" aria-label={progress.stage} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.completed}>
-      <div style={{ width: `${(100 * progress.completed) / progress.total}%` }} />
-    </div> : null}
+    <p>{progress.stage}</p>
   </div>;
 }
 
@@ -356,12 +349,11 @@ function Shell({ view, adminUnlocked = false, state, resetting, processingFeedba
 }
 
 function RunContext({ state, resetting, processingFeedback }) {
-  const model = DISCOVERY_METHOD_LABELS[state.discovery?.method]?.title || state.discovery?.method;
   const reviews = state.active_feedback.length;
   return <section className="run-context" aria-label="Shared run">
     <span className="run-status">{runStatus(state, { resetting, processingFeedback })}</span>
     <div><span>Active dataset</span><strong>{state.run_started ? state.dataset.name : "No active run"}</strong></div>
-    <div><span>Discovery model</span><strong>{state.run_started ? model : "Choose in Setup"}</strong></div>
+    <div><span>Discovery model</span><strong>ArrowFM</strong></div>
     {state.run_started ? <>
       <div><span>Shared progress</span><strong>Question budget {budgetSummary(state).used} / {state.budget} used · {reviews} active {reviews === 1 ? "review" : "reviews"}</strong></div>
       <small title={`Run ${state.run_id}`}>Run {state.run_id.slice(0, 8)} · revision {state.revision}</small>
@@ -477,21 +469,10 @@ function PasswordGate({ error, onSubmit }) {
   );
 }
 
-const DISCOVERY_METHOD_LABELS = {
-  linear: {
-    title: "Bootstrap Linear DAGs",
-    description: "Random topological order + correlation-screened ridge regression, resampled into an ensemble of particles.",
-  },
-  arrowfm: {
-    title: "ArrowFM (foundation model)",
-    description: "A pretrained, zero-shot neural causal-discovery model; particles are sampled from its predicted edge and order probabilities.",
-  },
-};
-
 function SetupDashboard({ state, busy, startDiscovery, previewDataset }) {
   return <div className="setup-layout">
     <header className="section-head setup-heading">
-      <div><h1>Setup</h1><p>Load data, choose a discovery model, and configure a new run.</p></div>
+      <div><h1>Setup</h1><p>Load data and configure a new run.</p></div>
     </header>
     <section className="setup-main" aria-label="Run setup">
       <RunSettings state={state} busy={busy} startDiscovery={startDiscovery} previewDataset={previewDataset} />
@@ -518,9 +499,6 @@ function RunSettings({ state, busy, startDiscovery, previewDataset }) {
   const metadataInput = useRef(null);
   const [runError, setRunError] = useState("");
   const [completedRun, setCompletedRun] = useState(null);
-  const [discoveryMethod, setDiscoveryMethod] = useState(sessionConfig.discovery_method || "linear");
-  const discoveryMethodOptions = state.config?.discovery_method_options || ["linear"];
-  const applicableFields = visibleSessionFields(fields, discoveryMethod);
   const [preview, setPreview] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState("");
@@ -539,7 +517,6 @@ function RunSettings({ state, busy, startDiscovery, previewDataset }) {
 
   function discardDraft() {
     setDirty(false); setDraft(draftFromValues(fields, sessionConfig));
-    setDiscoveryMethod(sessionConfig.discovery_method || "linear");
     setFile(null); setMetadataFile(null); setRunError(""); setSelectionError("");
     setPreview(null); setPreviewError(""); setPreviewLoading(false); previewEpoch.current += 1;
     if (dataInput.current) dataInput.current.value = "";
@@ -574,7 +551,6 @@ function RunSettings({ state, busy, startDiscovery, previewDataset }) {
   useEffect(() => {
     if (dirty) return;
     setDraft(draftFromValues(fields, sessionConfig));
-    setDiscoveryMethod(sessionConfig.discovery_method || "linear");
   }, [dirty, fields, state.config?.session, state.settings]);
 
   function edit(setter) {
@@ -654,8 +630,7 @@ function RunSettings({ state, busy, startDiscovery, previewDataset }) {
         metadataFile: file ? metadataFile : null,
         session: {
           ...sessionConfig,
-          ...valuesFromDraft(applicableFields, draft),
-          discovery_method: discoveryMethod,
+          ...valuesFromDraft(fields, draft),
         },
       });
       setCompletedRun(nextState);
@@ -744,25 +719,14 @@ function RunSettings({ state, busy, startDiscovery, previewDataset }) {
       <fieldset className="setup-step" hidden={stage !== "model"} disabled={busy}>
       <legend className="sr-only">Model and settings</legend>
       <h2 className="onboarding-subheading">Discovery model</h2>
-      <div className="onboarding-methods">
-        {discoveryMethodOptions.map((option) => {
-          const label = DISCOVERY_METHOD_LABELS[option] || { title: option, description: "" };
-          const selected = discoveryMethod === option;
-          return (
-            <button type="button" key={option} className={selected ? "onboarding-method-card selected" : "onboarding-method-card"} aria-pressed={selected} onClick={() => edit(setDiscoveryMethod)(option)}>
-              <strong>{label.title}</strong>
-              <span>{label.description}</span>
-            </button>
-          );
-        })}
-      </div>
+      <p className="run-settings-note"><strong>ArrowFM</strong>, a pretrained causal-discovery model, predicts how likely
+        each direct link is and which variables tend to come first. The run’s candidate graphs are sampled from these predictions.</p>
 
       <div className="setting-groups">{SETTING_GROUPS.map((group) => {
-        const groupFields = applicableFields.filter((field) => group.fields.includes(field.key));
+        const groupFields = fields.filter((field) => group.fields.includes(field.key));
         return <details className="advanced-settings" key={group.id} data-settings-group={group.id} open={group.id === "questions"}>
           <summary>{group.label}</summary><p>{group.description}</p>
-          {groupFields.length ? <ConfigFields fields={groupFields} draft={draft} setValue={(key, value) => edit(setDraft)((current) => ({ ...current, [key]: value }))} />
-            : <p>ArrowFM uses its learned edge and order probabilities. Particle and exploration controls are under Posterior inference.</p>}
+          <ConfigFields fields={groupFields} draft={draft} setValue={(key, value) => edit(setDraft)((current) => ({ ...current, [key]: value }))} />
         </details>;
       })}</div>
 
@@ -772,7 +736,7 @@ function RunSettings({ state, busy, startDiscovery, previewDataset }) {
         <dl className="launch-summary">
           <div><dt>Data</dt><dd>{file?.name || state.dataset?.name}</dd></div>
           {runData ? <div><dt>Preprocessed data</dt><dd>{runData.samples} observations · {runData.variables} variables</dd></div> : null}
-          <div><dt>Discovery model</dt><dd>{DISCOVERY_METHOD_LABELS[discoveryMethod]?.title || discoveryMethod}</dd></div>
+          <div><dt>Discovery model</dt><dd>ArrowFM</dd></div>
           <div><dt>System question budget</dt><dd>{draft.budget} · manual reviews remain available</dd></div>
           <div><dt>Particles</dt><dd>{draft.particles}</dd></div>
         </dl>
@@ -816,16 +780,13 @@ function DiscoveryReview({ run, onBack }) {
   }, [frame]);
   const reviewState = { nodes: run.nodes, graph: run.graph, edges: shown, current_query: null, dataset: run.dataset };
   const particles = run.settings?.particles;
-  const method = run.discovery?.method === "arrowfm"
-    ? `${particles} candidate graphs sampled from ArrowFM’s predictions for this data`
-    : `${particles} candidate graphs, each fitted to a resample of the data`;
   return (
     <div className="onboarding run-review">
       <div className="panel onboarding-review-intro">
         <div>
           <h1>Initial discovery</h1>
           <p>{run.dataset.name} · {run.dataset.samples.toLocaleString()} samples · {run.dataset.variables} variables</p>
-          <p>Learned from the data alone: {method}, summarized as the most likely acyclic graph before any expert evidence. Expert shows the current distribution as reviews are added.</p>
+          <p>Learned from the data alone: {particles} candidate graphs sampled from ArrowFM’s predictions for this data, summarized as the most likely acyclic graph before any expert evidence. Expert shows the current distribution as reviews are added.</p>
           <p className="reveal-status" role="status">{building ? `Adding links, strongest evidence first: ${shown.length} of ${edges.length}`
             : `${edges.length} links learned from the data.`}
             {!building && !reducedMotion ? <button type="button" className="text-button" onClick={() => setFrame(0)}>Replay</button> : null}</p>
@@ -1000,11 +961,7 @@ function ExpertDashboard({ state, answer, submitFeedback, busy, processingFeedba
     setAcknowledgment({ ...feedbackSummary(before, next, item), origin });
     window.requestAnimationFrame(() => workspace.current?.querySelector(".feedback-acknowledgment")?.scrollIntoView({ block: "nearest" }));
     if (item.answer === -1 || next.feedback_result?.changed === false) return;
-    const pairs = new Set();
-    for (const a of next.nodes) for (const b of next.nodes) {
-      if (a.id < b.id && (Math.abs(edgeProbability(before.marginals, a.id, b.id) - edgeProbability(next.marginals, a.id, b.id)) > 0.01
-        || Math.abs(edgeProbability(before.marginals, b.id, a.id) - edgeProbability(next.marginals, b.id, a.id)) > 0.01)) pairs.add(pairKey(a.name, b.name));
-    }
+    const pairs = new Set(changedLinks(next.nodes, before.marginals, next.marginals).map(([a, b]) => pairKey(a, b)));
     setRecentChanges({ pairs, nodes: new Set([item.source, item.target]) });
   }
 
@@ -1597,7 +1554,7 @@ function InferenceDiagnostics({ state }) {
       <div><span>Resampling rounds</span><strong>{info.resamples}</strong></div>
       <div><span>Hard constraints</span><strong>{info.hard_constraints ?? 0}</strong></div>
       {info.constraint_sampler ? <>
-        <div><span>Constraint initialization</span><strong>{info.constraint_sampler === "arrow_importance" ? "Arrow importance sampling" : "Bootstrap rejection sampling"}</strong></div>
+        <div><span>Constraint initialization</span><strong>ArrowFM importance sampling</strong></div>
         <div><span>Valid graphs / proposals</span><strong>{info.constraint_particles}/{info.constraint_proposals}</strong></div>
         <div><span>Initial constrained ESS</span><strong>{info.constraint_initial_ess.toFixed(1)}</strong></div>
       </> : null}
@@ -1742,8 +1699,8 @@ function ConfigFields({ fields, draft, setValue }) {
             type="number"
             min={field.min}
             max={field.max}
-            step={field.type === "int" || field.type === "nullableInt" ? 1 : "any"}
-            required={field.type !== "nullableInt"}
+            step={field.type === "int" ? 1 : "any"}
+            required
             value={draft[field.key] ?? ""}
             aria-describedby={describedBy}
             onChange={(event) => setValue(field.key, event.target.value)}
@@ -1781,8 +1738,7 @@ function valuesFromDraft(fields, draft) {
 }
 
 function parseConfigValue(field, value) {
-  if (field.type === "nullableInt" && String(value).trim() === "") return null;
-  if (field.type === "int" || field.type === "nullableInt") return Number.parseInt(value, 10);
+  if (field.type === "int") return Number.parseInt(value, 10);
   return Number.parseFloat(value);
 }
 
@@ -2164,9 +2120,7 @@ function PreprocessingReport({ dataset, expanded = false, proposed = false }) {
 
 function SetupInfo({ state, showPreprocessing = true }) {
   const dataset = state.dataset;
-  const discovery = state.discovery || {};
   const session = state.config?.session || state.settings || {};
-  const discoveryLabel = DISCOVERY_METHOD_LABELS[discovery.method]?.title || discovery.method;
   if (!dataset) {
     return <div className="panel">
       <div className="panel-title"><Info size={16} /> Current run</div>
@@ -2181,7 +2135,7 @@ function SetupInfo({ state, showPreprocessing = true }) {
       <div className="setup-facts">
         <div><span>Dataset</span><strong>{dataset.name}</strong></div>
         <div><span>Samples / variables</span><strong>{dataset.samples?.toLocaleString()} / {dataset.variables}</strong></div>
-        <div><span>Discovery method</span><strong>{discoveryLabel}</strong></div>
+        <div><span>Discovery method</span><strong>ArrowFM</strong></div>
         <div><span>Particles</span><strong>{session.particles}</strong></div>
       </div>
     </div>

@@ -3,31 +3,31 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "demo-app-backend"
+name = "cape-wellbeing"
 version = "0.1.0"
-description = "FastAPI backend for the CaPE web demo."
+description = "FastAPI backend for the CaPE web demo, with ArrowFM causal discovery."
 license = "MIT"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11"
 dependencies = [
-    "fastapi==0.108.0",
-    "starlette>=0.29.0,<0.33.0",
+    "fastapi>=0.168",
     "uvicorn[standard]",
-    "pydantic==2.8.2",
+    "pydantic>=2.14",
     "python-multipart>=0.0.18",
     "numpy>=1.24",
     "networkx>=3.0",
     "scipy>=1.10",  # networkx's Kamada-Kawai graph layout needs it
+    "arrowfm @ git+https://github.com/ryan-thompson/arrowfm.git",  # brings in PyTorch
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "httpx>=0.24,<0.28"]
-arrowfm = ["arrowfm @ git+https://github.com/ryan-thompson/arrowfm.git"]
+dev = ["pytest>=8", "httpx>=0.28"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-demo_app_backend = ["config.json"]
+cape_wellbeing = ["config.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["real_arrowfm: runs the real ArrowFM model, which downloads its weights on first use"]

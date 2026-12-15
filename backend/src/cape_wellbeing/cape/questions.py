@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from demo_app_backend.cape.particle_posterior import ParticlePosterior
+from cape_wellbeing.cape.particle_posterior import ParticlePosterior
 
 
 def screen_pairs_uncertain(marginals: np.ndarray, top_k: int) -> list[tuple[int, int]]:

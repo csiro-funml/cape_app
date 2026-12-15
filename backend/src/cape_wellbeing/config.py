@@ -24,7 +24,6 @@ DEFAULT_CORS_ALLOW_ORIGINS = (
     "http://localhost:5174",
     "http://127.0.0.1:5174",
 )
-DEFAULT_DISCOVERY_METHOD_OPTIONS = ("linear", "arrowfm")
 
 def _require_int(name: str, value: Any, min_value: int | None = None) -> None:
     if not isinstance(value, int) or isinstance(value, bool):
@@ -55,13 +54,8 @@ class DemoConfig:
     beta_edge: float = 10.0
     beta_dir: float = 10.0
     ess_threshold: float = 0.5
-    rejuvenate_steps: int = 2
-    max_parents: int = 3
-    corr_screen_k: int = 6
-    ridge: float = 1.0e-3
-    bootstrap_n: int | None = None
+    rejuvenate_steps: int = 10
     seed: int = 123
-    discovery_method: str = "linear"
 
     def __post_init__(self) -> None:
         _require_int("particles", self.particles, min_value=1)
@@ -71,14 +65,7 @@ class DemoConfig:
         _require_number("beta_dir", self.beta_dir, min_value=0)
         _require_number("ess_threshold", self.ess_threshold, min_value=0, max_value=1)
         _require_int("rejuvenate_steps", self.rejuvenate_steps, min_value=0)
-        _require_int("max_parents", self.max_parents, min_value=0)
-        _require_int("corr_screen_k", self.corr_screen_k, min_value=1)
-        _require_number("ridge", self.ridge, min_value=0)
-        if self.bootstrap_n is not None:
-            _require_int("bootstrap_n", self.bootstrap_n, min_value=1)
         _require_int("seed", self.seed)
-        if not isinstance(self.discovery_method, str) or not self.discovery_method.strip():
-            raise ValueError("discovery_method must be a non-empty string")
 
 
 @dataclass(frozen=True)
@@ -99,7 +86,6 @@ class BackendConfig:
     cors_allow_credentials: bool = True
     cors_allow_methods: tuple[str, ...] = ("*",)
     cors_allow_headers: tuple[str, ...] = ("*",)
-    discovery_method_options: tuple[str, ...] = DEFAULT_DISCOVERY_METHOD_OPTIONS
     event_log_dir: str | None = None
     workspace_id: str = DEFAULT_WORKSPACE_ID
     session: DemoConfig = DemoConfig()
@@ -118,9 +104,6 @@ def load_backend_config(path: str | Path | None = None) -> BackendConfig:
         cors_allow_credentials=bool(raw.get("cors_allow_credentials", BackendConfig.cors_allow_credentials)),
         cors_allow_methods=_tuple_of_str(raw.get("cors_allow_methods", BackendConfig.cors_allow_methods)),
         cors_allow_headers=_tuple_of_str(raw.get("cors_allow_headers", BackendConfig.cors_allow_headers)),
-        discovery_method_options=_tuple_of_str(
-            raw.get("discovery_method_options", DEFAULT_DISCOVERY_METHOD_OPTIONS)
-        ),
         session=dataclass_from_mapping(DemoConfig, raw.get("session", {}), "session"),
         highlighting=dataclass_from_mapping(
             HighlightingConfig,
@@ -140,16 +123,7 @@ def load_backend_config(path: str | Path | None = None) -> BackendConfig:
         event_log_dir=os.environ.get(EVENT_LOG_DIR_ENV_VAR) or None,
         workspace_id=os.environ.get(WORKSPACE_ID_ENV_VAR) or DEFAULT_WORKSPACE_ID,
     )
-    validate_discovery_method(config.session.discovery_method, config.discovery_method_options)
     return config
-
-
-def validate_discovery_method(
-    discovery_method: str, discovery_method_options: tuple[str, ...]
-) -> None:
-    if discovery_method not in discovery_method_options:
-        allowed = ", ".join(discovery_method_options)
-        raise ValueError(f"discovery_method must be one of: {allowed}")
 
 
 def _load_json_object(path: Path) -> dict[str, Any]:

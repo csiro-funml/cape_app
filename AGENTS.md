@@ -3,8 +3,9 @@
 Guidance for coding agents (Claude Code, Codex, etc.) working on the CaPE demo. Setup, layout, test commands
 and contribution rules live in [README.md](README.md) and are not repeated here. Read the
 [Quick start](README.md#quick-start), [Testing](README.md#testing) and [Contributing](README.md#contributing)
-sections before changing code. [INSTALL.md](INSTALL.md) covers installation and dependencies, and the rest of
-[README.md](README.md) describes how the demo behaves.
+sections before changing code. [INSTALL.md](INSTALL.md) covers installation and dependencies,
+[docs/reference.md](docs/reference.md) describes how the demo behaves, and [USER_GUIDE.md](USER_GUIDE.md) is the
+end-user walkthrough: update it and its screenshots in `docs/images/` when a change alters what users see or do.
 
 ## Coding principles
 

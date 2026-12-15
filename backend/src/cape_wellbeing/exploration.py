@@ -1,11 +1,11 @@
-"""Posterior-invariant moves for the demo's two discovery distributions."""
+"""Posterior-invariant moves for ArrowFM's discovery distribution."""
 from __future__ import annotations
 
 import numpy as np
 
-from demo_app_backend.arrowfm_prior import ArrowDiscovery, orient_skeleton
-from demo_app_backend.cape.likelihood import answer_log_probabilities
-from demo_app_backend.constraints import constraint_mask
+from cape_wellbeing.arrowfm_prior import orient_skeleton
+from cape_wellbeing.cape.likelihood import answer_log_probabilities
+from cape_wellbeing.constraints import constraint_mask
 
 
 # Soft answer "there is a direct link, direction unsure". The expert model is
@@ -81,16 +81,15 @@ def explore(posterior, orders, discovery, history, config, rng, constraints=(), 
     latest_pair = latest_pair if latest_pair is not None else (history or constraints)[-1][:2]
     for _ in range(config.rejuvenate_steps):
         for index, W in enumerate(posterior.particles):
-            order = orders[index] if orders is not None else None
-            if isinstance(discovery, ArrowDiscovery):
-                for pair in (latest_pair, rng.choice(d, 2, replace=False)):
-                    candidates, probabilities = arrow_block_distribution(discovery, W, order, pair, likelihood, constraints)
-                    candidate_W, candidate_order = candidates[rng.choice(4, p=probabilities)]
-                    diagnostics["block_updates"] += 1
-                    diagnostics["block_changed"] += int(
-                        not np.array_equal(W, candidate_W) or not np.array_equal(order, candidate_order)
-                    )
-                    W, order = candidate_W, candidate_order
+            order = orders[index]
+            for pair in (latest_pair, rng.choice(d, 2, replace=False)):
+                candidates, probabilities = arrow_block_distribution(discovery, W, order, pair, likelihood, constraints)
+                candidate_W, candidate_order = candidates[rng.choice(4, p=probabilities)]
+                diagnostics["block_updates"] += 1
+                diagnostics["block_changed"] += int(
+                    not np.array_equal(W, candidate_W) or not np.array_equal(order, candidate_order)
+                )
+                W, order = candidate_W, candidate_order
             if rng.random() < 0.1:
                 diagnostics["fresh_proposals"] += 1
                 candidate_W, candidate_order = discovery.sample(rng)
@@ -98,6 +97,5 @@ def explore(posterior, orders, discovery, history, config, rng, constraints=(), 
                     diagnostics["fresh_accepted"] += 1
                     W, order = candidate_W, candidate_order
             posterior.particles[index] = W
-            if orders is not None:
-                orders[index] = order
+            orders[index] = order
     return diagnostics

@@ -5,7 +5,7 @@ import { buildGraphExport, graphExportCsv, graphExportFilename, LINKED_ANSWER, r
 function fixture() {
   return {
     run_id: "run-123", revision: 7, guided_round: 2, budget: 3, manual_count: 4,
-    dataset: { id: "data", name: "Study.csv", samples: 40 }, discovery: { method: "arrowfm" },
+    dataset: { id: "data", name: "Study.csv", samples: 40 },
     nodes: [
       { id: 0, name: "A", label: "Breastfeeding duration", x: 50, y: 100 },
       { id: 1, name: "B", label: "Early cognition", x: 280, y: 100 },

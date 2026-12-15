@@ -12,18 +12,18 @@ from uuid import uuid4
 
 import numpy as np
 
-from demo_app_backend.bootstrap_prior import BootstrapDiscovery, make_q0_particles_bootstrap
-from demo_app_backend.cape.particle_posterior import ParticlePosterior
-from demo_app_backend.cape.questions import most_informative_pair, screen_pairs_uncertain
-from demo_app_backend.cape.utils import entropy_categorical, ess
-from demo_app_backend.config import DemoConfig
-from demo_app_backend.constraints import conditioned_particles, constraint_mask, validate_constraints
-from demo_app_backend.datasets import DatasetBundle
-from demo_app_backend.exploration import LINKED, ExpertHistoryLikelihood, explore
-from demo_app_backend.layout import EDGE_THRESHOLD, GRAPH_HEIGHT, GRAPH_WIDTH, compute_layout
-from demo_app_backend.map_dag import compute_map_dag
-from demo_app_backend.representative_dag import posterior_medoid
-from demo_app_backend.uncertainty import UNCERTAIN_LINK_CONFIDENCE, link_uncertainty, uncertain_pairs
+from cape_wellbeing.arrowfm_prior import make_q0_particles_arrowfm
+from cape_wellbeing.cape.particle_posterior import ParticlePosterior
+from cape_wellbeing.cape.questions import most_informative_pair, screen_pairs_uncertain
+from cape_wellbeing.cape.utils import entropy_categorical, ess
+from cape_wellbeing.config import DemoConfig
+from cape_wellbeing.constraints import conditioned_particles, constraint_mask, validate_constraints
+from cape_wellbeing.datasets import DatasetBundle
+from cape_wellbeing.exploration import LINKED, ExpertHistoryLikelihood, explore
+from cape_wellbeing.layout import EDGE_THRESHOLD, GRAPH_HEIGHT, GRAPH_WIDTH, compute_layout
+from cape_wellbeing.map_dag import compute_map_dag
+from cape_wellbeing.representative_dag import posterior_medoid
+from cape_wellbeing.uncertainty import UNCERTAIN_LINK_CONFIDENCE, link_uncertainty, uncertain_pairs
 
 
 LABELS = {
@@ -66,7 +66,7 @@ class DiscoveryInProgressError(RuntimeError):
 _LIVE_ONLY = ("_lock", "_discovery_lock", "discovery_progress")
 
 
-def _ignore_progress(stage: str, completed: int | None = None, total: int | None = None) -> None:
+def _ignore_progress(stage: str) -> None:
     pass
 
 
@@ -75,7 +75,7 @@ class CapeDemoSession:
         self,
         config: DemoConfig | None = None,
         bundle: DatasetBundle | None = None,
-        progress: Callable[..., None] = _ignore_progress,
+        progress: Callable[[str], None] = _ignore_progress,
     ):
         self.config = config or DemoConfig()
         self._lock = threading.RLock()
@@ -88,47 +88,27 @@ class CapeDemoSession:
         if bundle is not None:
             self._initialize_run(progress)
 
-    def _initialize_run(self, progress: Callable[..., None] = _ignore_progress) -> None:
+    def _initialize_run(self, progress: Callable[[str], None] = _ignore_progress) -> None:
         # The seed's first child stream, so a seed in an existing event log still reproduces its run.
         self.rng = np.random.default_rng(np.random.SeedSequence(self.config.seed).spawn(1)[0])
-        self.orders = None
         self.revision = 0
         self.guided_round = 0
         self.manual_count = 0
         self.active_feedback: dict[tuple[int, int], dict[str, Any]] = {}
         self._requests: dict[str, tuple[tuple, dict]] = {}
         self.last_inference = None
-        if self.config.discovery_method == "arrowfm":
-            from demo_app_backend.arrowfm_prior import make_q0_particles_arrowfm
-
-            progress("Running ArrowFM on the data")
-            arrowfm_result = make_q0_particles_arrowfm(self.bundle.X, S=self.config.particles, seed=self.config.seed)
-            particles = arrowfm_result.particles
-            self.discovery = arrowfm_result.discovery
-            self.orders = [order.copy() for order in arrowfm_result.orders]
-        else:
-            particles = make_q0_particles_bootstrap(
-                self.bundle.X,
-                S=self.config.particles,
-                seed=self.config.seed,
-                bootstrap_n=self.config.bootstrap_n,
-                max_parents=self.config.max_parents,
-                corr_screen_k=self.config.corr_screen_k,
-                ridge=self.config.ridge,
-                progress=lambda done, total: progress("Fitting candidate graphs to the data", done, total),
-            )
-            self.discovery = BootstrapDiscovery(
-                self.bundle.X, self.config.bootstrap_n, self.config.max_parents,
-                self.config.corr_screen_k, self.config.ridge,
-            )
+        progress("Running ArrowFM on the data")
+        arrowfm_result = make_q0_particles_arrowfm(self.bundle.X, S=self.config.particles, seed=self.config.seed)
+        particles = arrowfm_result.particles
+        self.discovery = arrowfm_result.discovery
+        self.orders = [order.copy() for order in arrowfm_result.orders]
         self.posterior = ParticlePosterior(particles, weights=None)
         self._initial_particles = [W.copy() for W in particles]
         self._initial_orders = copy.deepcopy(self.orders)
         for W in self._initial_particles:
             W.setflags(write=False)
-        if self._initial_orders is not None:
-            for order in self._initial_orders:
-                order.setflags(write=False)
+        for order in self._initial_orders:
+            order.setflags(write=False)
         self._initial_inference_rng = copy.deepcopy(self.rng.bit_generator.state)
         progress("Preparing the first question")
         self.map_dag_edges = compute_map_dag(
@@ -159,7 +139,7 @@ class CapeDemoSession:
                 if bundle is None:
                     raise ValueError(NO_DATA_MESSAGE)
                 config = config or self.config
-                self.discovery_progress = {"stage": "Starting causal discovery", "completed": None, "total": None}
+                self.discovery_progress = {"stage": "Starting causal discovery"}
             # Discovery can take a while, so build the candidate without holding the
             # session lock: state polls and feedback on the current run keep working.
             candidate = CapeDemoSession(config, bundle, progress=self._report_progress)
@@ -175,9 +155,9 @@ class CapeDemoSession:
     def reconfigure(self, config: DemoConfig) -> dict[str, Any]:
         return self.reset(config=config)
 
-    def _report_progress(self, stage: str, completed: int | None = None, total: int | None = None) -> None:
+    def _report_progress(self, stage: str) -> None:
         with self._lock:
-            self.discovery_progress = {"stage": stage, "completed": completed, "total": total}
+            self.discovery_progress = {"stage": stage}
 
     def _fork(self):
         """Isolate all mutable inference/session state before doing fallible work."""
@@ -286,8 +266,7 @@ class CapeDemoSession:
         resampled = ess(self.posterior.weights) / self.config.particles < self.config.ess_threshold
         if resampled:
             ancestors = self.posterior.resample(rng=self.rng)
-            if self.orders is not None:
-                self.orders = [self.orders[k].copy() for k in ancestors]
+            self.orders = [self.orders[k].copy() for k in ancestors]
         return int(resampled)
 
     def _observe(self, entries):
@@ -435,7 +414,6 @@ class CapeDemoSession:
                 "height": GRAPH_HEIGHT,
             },
             "dataset": self._dataset_metadata(),
-            "discovery": {"method": self.config.discovery_method},
             "marginals": marginals.tolist(),
             "uncertain_pairs": uncertain_pairs(marginals, self.bundle.var_names),
             "uncertain_link_confidence": UNCERTAIN_LINK_CONFIDENCE,
@@ -458,7 +436,7 @@ class CapeDemoSession:
             "run_id": self.run_id, "run_started": False, "discovery_progress": self.discovery_progress,
             "revision": 0, "guided_round": 0, "manual_count": 0, "active_feedback": [], "hard_constraints": [],
             "inference": None, "nodes": [], "graph": {"width": GRAPH_WIDTH, "height": GRAPH_HEIGHT},
-            "dataset": None, "discovery": {"method": self.config.discovery_method}, "marginals": [],
+            "dataset": None, "marginals": [],
             "uncertain_pairs": [], "uncertain_link_confidence": UNCERTAIN_LINK_CONFIDENCE, "edges": [],
             "map_edges": [], "current_query": None, "history": [], "metric_history": [], "entropy_history": [],
             "ess_history": [], "round": 0, "budget": self.config.budget, "settings": asdict(self.config),
@@ -487,7 +465,7 @@ class CapeDemoSession:
             "exported_at": datetime.now(timezone.utc).isoformat(),
             "dataset": {"id": self.bundle.dataset_id, "name": self.bundle.display_name,
                         "observations": self.bundle.samples, "variables": len(nodes)},
-            "discovery_method": self.config.discovery_method,
+            "discovery_method": "arrowfm",
             "selection": selection,
             "graph": {
                 "kind": "representative_dag", "is_single_dag": True, "display_filtered": False,

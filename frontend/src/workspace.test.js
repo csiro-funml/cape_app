@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readReviewLink, reviewLink, runStatus, visibleSessionFields, workspaceBase, workspaceRoute, matchesActivity, sessionReviews, graphBounds, discoveryProgressText, uncertaintyChange, uncertaintySinceDiscovery, formatPercent, budgetSummary, twoStepAnswer, revealedEdges, REVEAL_FRAMES, shortLabel, MAX_NODE_LABEL } from "./workspace.js";
+import { readReviewLink, reviewLink, runStatus, workspaceBase, workspaceRoute, matchesActivity, sessionReviews, graphBounds, uncertaintyChange, CHANGED_LINK_THRESHOLD, changedLinks, uncertaintySinceDiscovery, formatPercent, budgetSummary, twoStepAnswer, revealedEdges, REVEAL_FRAMES, shortLabel, MAX_NODE_LABEL } from "./workspace.js";
 
 test("activity links round-trip original identifiers including URL punctuation and Unicode", () => {
   const state = { run_id: "run-123", nodes: [{ name: "A & B /? +" }, { name: "測定 #2" }] };
@@ -26,13 +26,6 @@ test("incomplete, unknown and self-pair links never open a review", () => {
     assert.ok(result.error);
   }
   assert.deepEqual(readReviewLink("", state), { pair: null, error: "" });
-});
-
-test("Arrow settings exclude bootstrap-only draft fields while retaining shared inference settings", () => {
-  const fields = ["particles", "seed", "max_parents", "ridge", "bootstrap_n", "corr_screen_k", "budget", "beta_edge"].map((key) => ({ key }));
-  assert.deepEqual(visibleSessionFields(fields, "arrowfm").map((f) => f.key), ["particles", "seed", "budget", "beta_edge"]);
-  assert.deepEqual(visibleSessionFields(fields, "linear"), fields);
-  assert.equal(fields.length, 8);
 });
 
 test("run summary separates not-started, running, updating, and completed states", () => {
@@ -98,18 +91,19 @@ test("fit bounds contain both selected variables and leave room for their labels
   assert.ok(graphBounds([]).height > 0);
 });
 
-test("discovery progress shows the reported stage and counts only when the backend has them", () => {
-  assert.equal(discoveryProgressText(null), "");
-  assert.equal(discoveryProgressText({ stage: "Running ArrowFM on the data", completed: null, total: null }), "Running ArrowFM on the data");
-  assert.equal(discoveryProgressText({ stage: "Fitting candidate graphs to the data", completed: 230, total: 500 }),
-    "Fitting candidate graphs to the data · 230 of 500");
-});
-
 test("answer effects compare uncertain links and overall uncertainty, and stay silent without data", () => {
   assert.equal(uncertaintyChange({}, { uncertain_links: 3 }), null);
   assert.deepEqual(uncertaintyChange({ uncertain_links: 116, link_uncertainty: 0.354 }, { uncertain_links: 110, link_uncertainty: 0.33 }),
     { links: [116, 110], level: [0.354, 0.33] });
   assert.equal(formatPercent(0.354), "35%");
+});
+
+test("an answer changes only the links that move by more than the threshold, in either direction", () => {
+  const nodes = [{ id: 0, name: "A" }, { id: 1, name: "B" }, { id: 2, name: "C" }];
+  const before = [[0, 0.5, 0.2], [0.1, 0, 0.3], [0.2, 0.3, 0]];
+  const after = [[0, 0.5 + CHANGED_LINK_THRESHOLD / 2, 0.2], [0.1, 0, 0.3], [0.2 + 2 * CHANGED_LINK_THRESHOLD, 0.3, 0]];
+  assert.deepEqual(changedLinks(nodes, before, after), [["A", "C"]]);
+  assert.deepEqual(changedLinks(nodes, before, before), []);
 });
 
 test("uncertainty since discovery is relative to the discovery baseline", () => {

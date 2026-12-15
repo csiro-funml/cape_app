@@ -1,8 +1,7 @@
 import { LINKED_ANSWER } from "./graphExport.js";
+import { edgeProbability } from "./questionContext.js";
 
 export const SETTING_GROUPS = [
-  { id: "discovery", label: "Discovery", description: "Options specific to the selected discovery model.",
-    fields: ["max_parents", "corr_screen_k", "ridge", "bootstrap_n"] },
   { id: "inference", label: "Posterior inference", description: "Particle sampling, resampling, exploration, and reproducibility.",
     fields: ["particles", "ess_threshold", "rejuvenate_steps", "seed"] },
   { id: "evidence", label: "Expert evidence", description: "How suggestions affect posterior beliefs. Must-hold reviews remain hard constraints.",
@@ -10,10 +9,6 @@ export const SETTING_GROUPS = [
   { id: "questions", label: "Question selection", description: "Only system answers and skips use the budget. Manual reviews remain available.",
     fields: ["budget", "screen_k"] },
 ];
-
-export function visibleSessionFields(fields, discoveryMethod) {
-  return discoveryMethod === "linear" ? fields : fields.filter((field) => !SETTING_GROUPS[0].fields.includes(field.key));
-}
 
 export function reviewLink(runId, source, target) {
   return `/expert?${new URLSearchParams({ run_id: runId, source, target })}`;
@@ -38,11 +33,6 @@ export function runStatus(state, { resetting = false, processingFeedback = false
 }
 
 // The backend reports discovery stages (and particle counts where it has them); nothing is estimated here.
-export function discoveryProgressText(progress) {
-  if (!progress) return "";
-  return progress.total ? `${progress.stage} · ${progress.completed} of ${progress.total}` : progress.stage;
-}
-
 // start_multi_demo.sh serves each user's own backend under /w/<workspace id>/; otherwise there is no prefix.
 export function workspaceBase(pathname) {
   return pathname.match(/^\/w\/[^/]+/)?.[0] ?? "";
@@ -89,6 +79,20 @@ export function graphBounds(nodes, padding = 90) {
 export function uncertaintyChange(before, after) {
   if (before?.uncertain_links == null || after?.uncertain_links == null) return null;
   return { links: [before.uncertain_links, after.uncertain_links], level: [before.link_uncertainty, after.link_uncertainty] };
+}
+
+// How far a link's probability must move to count as changed by an answer. Reweighting the candidate graphs
+// shifts most links by a point or two, so a smaller cut would mark nearly every link.
+export const CHANGED_LINK_THRESHOLD = 0.05;
+
+// Variable pairs whose link probability, in either direction, moved by more than CHANGED_LINK_THRESHOLD.
+export function changedLinks(nodes, before, after) {
+  const changed = [];
+  for (const a of nodes) for (const b of nodes) {
+    if (a.id < b.id && [[a.id, b.id], [b.id, a.id]].some(([i, j]) =>
+      Math.abs(edgeProbability(before, i, j) - edgeProbability(after, i, j)) > CHANGED_LINK_THRESHOLD)) changed.push([a.name, b.name]);
+  }
+  return changed;
 }
 
 export function formatPercent(value) {

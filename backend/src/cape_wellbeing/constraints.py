@@ -1,4 +1,4 @@
-"""Hard structural restrictions and importance-corrected discovery proposals.
+"""Hard structural restrictions and importance-corrected ArrowFM proposals.
 
 Answers 0/1 require a direction, 2 excludes both, and 3/4 exclude only the
 forward/reverse direction. Constraints use canonical unordered pair indices.
@@ -7,10 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from demo_app_backend.arrowfm_prior import ArrowDiscovery, orient_skeleton
-
-
-BOOTSTRAP_CONSTRAINT_MAX_PROPOSALS = 5000
+from cape_wellbeing.arrowfm_prior import orient_skeleton
 
 
 class ConstraintConflictError(ValueError):
@@ -110,43 +107,21 @@ def forced_skeleton(order, constraints):
 def conditioned_particles(discovery, constraints, count, rng):
     """Return valid particles, latent orders, normalized weights, and diagnostics."""
     particles, orders, log_weights = [], [], []
-    proposals = 0
-    if isinstance(discovery, ArrowDiscovery):
-        p = discovery.probabilities
-        for _ in range(count):
-            order, log_ratio = arrow_order_proposal(discovery, constraints, rng=rng)
-            upper = np.triu(rng.random(p.shape) < p, 1)
-            skeleton = upper | upper.T
-            for i, j, present in forced_skeleton(order, constraints):
-                skeleton[i, j] = skeleton[j, i] = present
-                log_ratio += np.log(p[i, j]) if present else np.log1p(-p[i, j])
-            particles.append(orient_skeleton(skeleton, order))
-            orders.append(order)
-            log_weights.append(log_ratio)
-        proposals = count
-        weights = np.exp(log_weights - np.logaddexp.reduce(log_weights))
-        method = "arrow_importance"
-    else:
-        predecessors = required_predecessors(discovery.X.shape[1], constraints)
-        if any(len(parents) > discovery.max_parents for parents in predecessors):
-            raise ValueError("Required links exceed this bootstrap run's maximum parents. "
-                             "Use ArrowFM, increase maximum parents, or revise the constraints.")
-        while len(particles) < count and proposals < BOOTSTRAP_CONSTRAINT_MAX_PROPOSALS:
-            graph, _ = discovery.sample(rng)
-            proposals += 1
-            if constraint_mask(graph, constraints):
-                particles.append(graph)
-        if len(particles) != count:
-            raise ValueError(
-                f"Bootstrap found {len(particles)} of {count} required valid graphs in "
-                f"{proposals} attempts. The constraints were not saved. Use ArrowFM or "
-                "revise the constraints; this sampling limit does not prove they are impossible.")
-        orders = None
-        weights = np.full(count, 1 / count)
-        method = "bootstrap_rejection"
+    p = discovery.probabilities
+    for _ in range(count):
+        order, log_ratio = arrow_order_proposal(discovery, constraints, rng=rng)
+        upper = np.triu(rng.random(p.shape) < p, 1)
+        skeleton = upper | upper.T
+        for i, j, present in forced_skeleton(order, constraints):
+            skeleton[i, j] = skeleton[j, i] = present
+            log_ratio += np.log(p[i, j]) if present else np.log1p(-p[i, j])
+        particles.append(orient_skeleton(skeleton, order))
+        orders.append(order)
+        log_weights.append(log_ratio)
+    weights = np.exp(log_weights - np.logaddexp.reduce(log_weights))
     return particles, orders, weights, {
-        "constraint_sampler": method,
-        "constraint_proposals": proposals,
+        "constraint_sampler": "arrow_importance",
+        "constraint_proposals": count,
         "constraint_particles": count,
         "constraint_initial_ess": float(1 / np.sum(weights ** 2)),
     }

@@ -6,11 +6,11 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-import demo_app_backend.session as session_module
-from demo_app_backend.cape.dag_ops import is_acyclic
-from demo_app_backend.config import load_backend_config, validate_discovery_method
-from demo_app_backend.main import DEMO_PASSWORD, ResetRequest, _password_is_valid
-from demo_app_backend.session import NO_DATA_MESSAGE, CapeDemoSession, DemoConfig, DiscoveryInProgressError
+import cape_wellbeing.session as session_module
+from cape_wellbeing.cape.dag_ops import is_acyclic
+from cape_wellbeing.arrowfm_prior import _load_predictor as LOAD_PREDICTOR  # Before conftest stubs it.
+from cape_wellbeing.main import DEMO_PASSWORD, ResetRequest, _password_is_valid
+from cape_wellbeing.session import NO_DATA_MESSAGE, CapeDemoSession, DemoConfig, DiscoveryInProgressError
 from sample_data import sample_bundle
 
 
@@ -76,7 +76,7 @@ def test_answers_update_logs_for_all_labels():
 
 
 def test_graph_dimensions_are_fixed_constants():
-    from demo_app_backend.layout import GRAPH_HEIGHT, GRAPH_WIDTH
+    from cape_wellbeing.layout import GRAPH_HEIGHT, GRAPH_WIDTH
 
     session = make_session()
     state = session.state()
@@ -89,7 +89,7 @@ def test_skeleton_graph_spreads_tied_isolated_nodes_across_neighbors():
     # A very sparse marginals matrix (as e.g. ArrowFM can produce) leaves many
     # nodes with zero signal to everyone, tying for "best" fallback neighbor.
     # They must not all collapse onto the same single anchor node.
-    from demo_app_backend.layout import EDGE_THRESHOLD, _skeleton_graph
+    from cape_wellbeing.layout import EDGE_THRESHOLD, _skeleton_graph
 
     var_names = ["hub", "a", "b", "c", "d"]
     marginals = np.zeros((5, 5))
@@ -112,7 +112,7 @@ def test_compute_layout_packs_disconnected_components_into_separate_regions():
     # arbitrarily far apart. Packing each component into its own region
     # should keep same-component nodes closer together than any pair split
     # across components.
-    from demo_app_backend.layout import compute_layout
+    from cape_wellbeing.layout import compute_layout
 
     var_names = ["a1", "a2", "b1", "b2", "c1", "c2", "c3"]
     marginals = np.zeros((7, 7))
@@ -135,7 +135,7 @@ def test_compute_layout_packs_disconnected_components_into_separate_regions():
 def test_layout_fills_the_canvas_and_keeps_labels_apart():
     from itertools import combinations
 
-    from demo_app_backend.layout import GRAPH_HEIGHT, GRAPH_MARGIN, GRAPH_WIDTH, LABEL_CLEARANCE
+    from cape_wellbeing.layout import GRAPH_HEIGHT, GRAPH_MARGIN, GRAPH_WIDTH, LABEL_CLEARANCE
 
     layout = make_session().layout
     xs, ys = np.array(list(layout.values())).T
@@ -226,7 +226,7 @@ def test_discovery_reports_progress_without_blocking_state_or_a_second_run():
     session = make_session()
     old_run = session.run_id
     fitted, release = threading.Event(), threading.Event()
-    original = session_module.make_q0_particles_bootstrap
+    original = session_module.make_q0_particles_arrowfm
 
     def slow_fit(*args, **kwargs):
         particles = original(*args, **kwargs)
@@ -234,7 +234,7 @@ def test_discovery_reports_progress_without_blocking_state_or_a_second_run():
         release.wait(10)  # Bounds the test if state() ever blocks again.
         return particles
 
-    with mock.patch.object(session_module, "make_q0_particles_bootstrap", side_effect=slow_fit):
+    with mock.patch.object(session_module, "make_q0_particles_arrowfm", side_effect=slow_fit):
         worker = threading.Thread(target=session.reset, kwargs={"config": session.config})
         worker.start()
         assert fitted.wait(60)
@@ -244,11 +244,8 @@ def test_discovery_reports_progress_without_blocking_state_or_a_second_run():
         release.set()
         worker.join(60)
 
-    particles = session.config.particles
     assert state["run_id"] == old_run
-    assert state["discovery_progress"] == {
-        "stage": "Fitting candidate graphs to the data", "completed": particles, "total": particles,
-    }
+    assert state["discovery_progress"] == {"stage": "Running ArrowFM on the data"}
     assert session.state()["discovery_progress"] is None
     assert session.run_id != old_run
 
@@ -305,35 +302,12 @@ def test_map_edges_stable_across_answers():
     assert before == after
 
 
-def test_reset_defaults_to_linear_discovery_method():
-    session = make_session()
+def test_missing_arrowfm_package_raises_clean_value_error(monkeypatch):
+    import sys
 
-    assert session.config.discovery_method == "linear"
-
-
-def test_validate_discovery_method_rejects_unknown_value():
-    with pytest.raises(ValueError):
-        validate_discovery_method("bogus", ("linear",))
-
-
-def test_backend_config_exposes_discovery_method_options():
-    config = load_backend_config()
-
-    assert "linear" in config.discovery_method_options
-    assert "arrowfm" in config.discovery_method_options
-
-
-def test_arrowfm_discovery_method_without_package_raises_clean_value_error():
-    try:
-        import arrowfm  # noqa: F401
-    except ImportError:
-        pass
-    else:
-        pytest.skip("arrowfm is installed in this environment; nothing to test here")
-
-    session = make_session()
-    with pytest.raises(ValueError, match="arrowfm"):
-        session.reconfigure(replace(session.config, discovery_method="arrowfm"))
+    monkeypatch.setitem(sys.modules, "arrowfm", None)  # Makes `import arrowfm` fail.
+    with pytest.raises(ValueError, match="ArrowFM is not installed"):
+        LOAD_PREDICTOR(None)
 
 
 def test_arrowfm_predictor_init_failure_becomes_value_error(monkeypatch):
@@ -348,59 +322,31 @@ def test_arrowfm_predictor_init_failure_becomes_value_error(monkeypatch):
 
     fake_arrowfm.ArrowPredictor = _BoomPredictor
     monkeypatch.setitem(sys.modules, "arrowfm", fake_arrowfm)
-    monkeypatch.setitem(sys.modules, "torch", types.ModuleType("torch"))  # PyTorch comes with the arrowfm extra.
-
-    from demo_app_backend.arrowfm_prior import make_q0_particles_arrowfm
-
     with pytest.raises(ValueError, match="Failed to initialize ArrowFM"):
-        make_q0_particles_arrowfm(np.zeros((10, 3)), S=2, seed=1)
+        LOAD_PREDICTOR(None)
 
 
-@pytest.fixture
-def stub_arrow_predictor(monkeypatch):
-    # Exercise the actual adapter without model downloads or optional dependencies (ArrowFM and PyTorch).
-    import types
-
-    from demo_app_backend import arrowfm_prior
-
-    class Predictor:
-        def predict_parameters(self, X):
-            d = X.shape[1]
-            return None, (np.full((d, d), 0.12), np.linspace(-1, 1, d))
-
-    fake_torch = types.SimpleNamespace(from_numpy=lambda array: array)
-    monkeypatch.setattr(arrowfm_prior, "_load_predictor", lambda device: (fake_torch, Predictor()))
-
-
-def test_arrowfm_discovery_method_produces_valid_particles(stub_arrow_predictor):
-
+def test_discovery_produces_acyclic_particles_with_latent_orders():
     session = make_session()
-    state = session.reconfigure(replace(session.config, discovery_method="arrowfm"))
+    state = session.state()
 
     assert len(session.posterior.particles) == session.config.particles
     d = len(state["nodes"])
     for W in session.posterior.particles:
         assert W.shape == (d, d)
         assert np.isfinite(W).all()
-        # Each particle is built by intersecting edge probabilities with a
-        # sampled topological order, which guarantees acyclicity by
-        # construction - not just the aggregated MAP DAG.
+        # Each particle orients a sampled skeleton along a sampled topological order,
+        # which guarantees acyclicity by construction - not just the aggregated MAP DAG.
         assert is_acyclic(W)
     adjacency = np.zeros((d, d))
     for edge in state["map_edges"]:
         adjacency[edge["i"], edge["j"]] = 1.0
     assert is_acyclic(adjacency)
-
-    assert state["discovery"] == {"method": "arrowfm"}
     assert len(session.orders) == session.config.particles
 
 
-def test_linear_discovery_reports_its_method():
-    assert make_session().state()["discovery"] == {"method": "linear"}
-
-
 def test_arrowfm_samples_are_always_acyclic():
-    from demo_app_backend.arrowfm_prior import ArrowDiscovery
+    from cape_wellbeing.arrowfm_prior import ArrowDiscovery
 
     rng = np.random.default_rng(1)
     d = 8
