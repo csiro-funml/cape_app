@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 import cape_app.session as session_module
 from cape_app.cape.dag_ops import is_acyclic
-from cape_app.arrowfm_prior import _load_predictor as LOAD_PREDICTOR  # Before conftest stubs it.
+from cape_app.arrowfm_prior import ARROWFM_WEIGHTS_REVISION, _load_predictor as LOAD_PREDICTOR  # Before conftest stubs it.
 from cape_app.main import APP_PASSWORD, ResetRequest, _password_is_valid
 from cape_app.session import NO_DATA_MESSAGE, CapeSession, SessionConfig, DiscoveryInProgressError
 from sample_data import sample_bundle
@@ -322,8 +322,25 @@ def test_arrowfm_predictor_init_failure_becomes_value_error(monkeypatch):
 
     fake_arrowfm.ArrowPredictor = _BoomPredictor
     monkeypatch.setitem(sys.modules, "arrowfm", fake_arrowfm)
+    monkeypatch.setitem(sys.modules, "torch", types.ModuleType("torch"))  # So the test runs without PyTorch.
     with pytest.raises(ValueError, match="Failed to initialize ArrowFM"):
         LOAD_PREDICTOR(None)
+
+
+@pytest.mark.parametrize("device, expected_options", [(None, {}), ("cuda", {"device": "cuda"})])
+def test_arrowfm_loads_the_pinned_weights(monkeypatch, device, expected_options):
+    import sys
+    import types
+
+    calls = []
+    fake_arrowfm = types.ModuleType("arrowfm")
+    fake_arrowfm.ArrowPredictor = lambda **options: calls.append(options) or object()
+    monkeypatch.setitem(sys.modules, "arrowfm", fake_arrowfm)
+    monkeypatch.setitem(sys.modules, "torch", types.ModuleType("torch"))
+
+    LOAD_PREDICTOR(device)
+
+    assert calls == [{"revision": ARROWFM_WEIGHTS_REVISION, **expected_options}]
 
 
 def test_discovery_produces_acyclic_particles_with_latent_orders():

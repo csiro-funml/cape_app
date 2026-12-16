@@ -16,7 +16,8 @@ this file.
 - **Python 3.11 or newer.** The app is tested on 3.11 to 3.14.
 - **Node.js 18, 20 or 22+, with npm.** This is what Vite 6 supports. On macOS: `brew install node`.
 - **git and network access.** The ArrowFM discovery model installs from GitHub, and downloads its weights (about
-  140 MB) from Hugging Face the first time it runs.
+  140 MB) from Hugging Face the first time it runs. Both are pinned to the versions the app is tested with; see
+  [ArrowFM version](#arrowfm-version).
 - **About 1.2 GB of disk** for the Python environment with the CPU-only PyTorch build (see below), or about 4.5 GB
   with the default Linux build and its CUDA libraries, plus 100 MB for the frontend's packages. The app doesn't
   need a GPU.
@@ -57,9 +58,13 @@ After pulling a new version, run these from this folder with the venv active:
 pip uninstall -y demo-app-backend cape-wellbeing   # the backend's old names; pip skips any that aren't installed
 rm -rf backend/src/demo_app_backend.egg-info backend/src/cape_wellbeing.egg-info   # leftovers pip can't remove
 pip install -e './backend[dev]'
+pip install --force-reinstall --no-deps "arrowfm @ git+https://github.com/ryan-thompson/arrowfm.git@3f9a22ce667ab7fe3a8cb982637831f94ce8dfbd"
 (cd frontend && npm ci)
 ```
 
+- **ArrowFM is reinstalled at its pinned commit.** pip keeps an ArrowFM that is already installed, even when the
+  backend asks for a different commit, so the `--force-reinstall` line makes sure you have the tested one. Use the
+  commit from [ArrowFM version](#arrowfm-version).
 - **Stop the running app before you pull** an update that renames it (see the next point), with Ctrl+C or the
   `kill` line in [Running the app](README.md#running-the-app). The new `restart.sh` and PID file look for the new
   names, so they can't find or stop an instance started under the old ones.
@@ -121,7 +126,7 @@ dependency is for and why some are pinned.
 | `numpy` | `>=1.24` | All the numerical work, including the inference core in `cape_app.cape` |
 | `networkx` | `>=3.0` | Laying out the graph |
 | `scipy` | `>=1.10` | networkx's Kamada–Kawai graph layout |
-| `arrowfm` | from https://github.com/ryan-thompson/arrowfm | Causal discovery. It brings in PyTorch and the Hugging Face client that fetches its weights |
+| `arrowfm` | from https://github.com/ryan-thompson/arrowfm, pinned to a commit (see [ArrowFM version](#arrowfm-version)) | Causal discovery. It brings in PyTorch and the Hugging Face client that fetches its weights |
 
 The lower bounds of `fastapi` and `pydantic` are the versions the app is tested with.
 
@@ -144,6 +149,32 @@ Optional extra:
 
 The unit tests use Node's built-in test runner (`node --test`), so they need no extra packages. npm is only needed
 to install these: the start scripts run Vite with Node directly.
+
+## ArrowFM version
+
+The app asks for one version of ArrowFM's code and one version of its weights, the ones it is tested with. Every
+installation then finds the same graphs from the same data, settings and seed, and an update to ArrowFM can't
+change results or break discovery unnoticed.
+
+| Part | Where it comes from | Tested version, and where it is pinned |
+| --- | --- | --- |
+| Code | https://github.com/ryan-thompson/arrowfm, installed by pip with the backend | Commit `3f9a22ce667ab7fe3a8cb982637831f94ce8dfbd` (4 November 2026), in `backend/pyproject.toml` |
+| Weights | Hugging Face repository `ryan-thompson/arrowfm-base`, file `arrowfm-base.pt` (about 140 MB), downloaded the first time discovery runs | Revision `49a256f80fd38e2df85b974fd00bdc202322dae8`, as `ARROWFM_WEIGHTS_REVISION` in `backend/src/cape_app/arrowfm_prior.py` |
+
+The weights are kept in the Hugging Face cache, `~/.cache/huggingface/hub` unless `HF_HOME` points elsewhere, and
+loaded from there on later runs without a network connection. To run the app on a machine that can't reach Hugging
+Face, run discovery once on a machine that can, then copy its `models--ryan-thompson--arrowfm-base` folder into the
+same cache folder on the other machine.
+
+To move to a newer ArrowFM:
+
+1. Change the commit in `backend/pyproject.toml` and `ARROWFM_WEIGHTS_REVISION` in `arrowfm_prior.py`. The weights'
+   revisions are listed under **Files and versions** on the repository's Hugging Face page.
+2. Reinstall ArrowFM at the new commit with the `--force-reinstall` line from
+   [Updating an existing installation](#updating-an-existing-installation).
+3. Run the real-model test, `cd backend && python -m pytest -q -m real_arrowfm`, and run discovery on a data set you
+   know to check that the results still make sense.
+4. Update the table above.
 
 ## Troubleshooting
 
