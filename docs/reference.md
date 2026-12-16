@@ -346,6 +346,93 @@ the frontend sends guards and suppresses polling responses from before a submiss
 The posterior over graphs is a weighted set of particles (candidate DAGs) sampled from ArrowFM's discovery
 distribution and updated by expert feedback. The inference core is in `backend/src/cape_app/cape/`.
 
+### Expert answer model
+
+The app uses the expert answer model of the CaPE paper (Bonilla, Zhao and Steinberg, *Causal Preference
+Elicitation*, ICML 2026, Section 4) without changing its equations. It is in `cape/likelihood.py`. For a candidate
+graph `W` and a pair (i, j):
+
+| Paper | Formula | In the app |
+| --- | --- | --- |
+| Direction score, equation (1) | `s_ij = g(\|W_ij\| / γ) + λ φ_ij`, with `g(u) = log(ε + u)` and `λ = 0` | `s_ij`, with `γ = WEIGHT_SCALE` and `ε = EPSILON` |
+| Evidence for a link | `a_ij = max(s_ij, s_ji)` | the argument of `edge_logit` |
+| Evidence for a direction | `d_ij = s_ij − s_ji` | the argument of `direction_logit` |
+| Equations (4)–(6) | `p_edge = σ(β_edge a_ij)`, `p_dir = σ(β_dir d_ij)` | `edge_logit`, `direction_logit`, with `beta_edge` and `beta_dir` from the session settings |
+| Equations (7)–(9) | i → j: `p_edge p_dir`; j → i: `p_edge (1 − p_dir)`; no link: `1 − p_edge` | the three columns of `answer_log_probabilities` |
+
+#### Differences from the paper's code
+
+The app's constants and default settings differ from those of the paper and its research code
+([github.com/csiro-funml/CaPE](https://github.com/csiro-funml/CaPE)):
+
+| Constant | Paper and research code | App | Set in |
+| --- | --- | --- | --- |
+| ε | `1e-6` in the code (the paper says only ε > 0) | `e⁻¹ ≈ 0.368` | `EPSILON`, `cape/likelihood.py` |
+| γ (`tau` in the research code) | `0.1` | `1 / (e − e⁻¹) ≈ 0.425` | `WEIGHT_SCALE`, `cape/likelihood.py` |
+| λ | `0` in all experiments | `0`; the structural term is not implemented | — |
+| β_edge | `10` in the paper's experiments | `2.94` | `config.json` (`session.beta_edge`); editable in Setup |
+| β_dir | `10` in the paper's experiments | `1.47` | `config.json` (`session.beta_dir`); editable in Setup |
+
+**Why.** The paper's starting distributions produce weighted graphs: ridge-regression coefficients from bootstrap
+samples (Sachs, CausalBench), or weights drawn from [0.5, 1.5] (synthetic graphs). Its experiments also simulate a
+near-perfect expert, described in Appendix H as "a highly informative expert". ArrowFM produces 0/1 graphs. With
+the paper's ε and γ, a present edge then scores `log(10) ≈ +2.3` and an absent one `log(1e-6) ≈ −13.8`, and β only
+scales these lopsided scores. No β gives a believable expert: each answer is treated as near-certain, or one kind
+of answer becomes almost meaningless.
+
+| β (paper's ε and γ) | Expert says "no link" when there is one | Says "link" when there isn't | Gets the direction wrong |
+| --- | --- | --- | --- |
+| 10 | 1 in 10¹⁰ | 1 in 10⁶⁰ | 1 in 10⁷⁰ |
+| 1 | 9% | 1 in 10⁶ | 1 in 10⁷ |
+| 0.1 | 44% | 20% | 17% |
+
+With the paper's settings, one suggestion moves a link to 100% whatever the data say. A suggestion is then hardly
+different from a Must hold rule, and the Beta settings barely matter.
+
+**What the app's constants do.** They make a present edge (`|W_ij| = 1`) score `+1` and an absent one `−1`. On a
+0/1 graph the model then reduces to two chances: the expert is right about whether there is a link with probability
+`σ(β_edge)`, and right about its direction with probability `σ(2 β_dir)`:
+
+| True state ↓ / answer → | i → j | j → i | No link |
+| --- | --- | --- | --- |
+| i → j | `σ(β_edge) σ(2β_dir)` | `σ(β_edge) (1 − σ(2β_dir))` | `1 − σ(β_edge)` |
+| j → i | `σ(β_edge) (1 − σ(2β_dir))` | `σ(β_edge) σ(2β_dir)` | `1 − σ(β_edge)` |
+| No link | `(1 − σ(β_edge)) / 2` | `(1 − σ(β_edge)) / 2` | `σ(β_edge)` |
+
+| Expert assumed right | β_edge | β_dir |
+| --- | --- | --- |
+| 95% (default) | 2.94 | 1.47 |
+| 90% | 2.2 | 1.1 |
+| 75% | 1.1 | 0.55 |
+
+For example, if the data leave a pair open (i → j 37%, j → i 33%, no link 30%), one default answer "i → j" makes
+it about 94%. If the data are fairly sure of the opposite (i → j 5%, j → i 90%), the same answer leaves the pair
+contested at about 51% against 48%. Graphs with real weights still work and stay graded: a weight of 1 scores `+1`,
+a weight of 0.1 about `−0.5`, and no edge `−1`.
+
+**Consequences.**
+
+- A suggestion is strong evidence, not certainty, and a Must hold rule (see
+  [Hard constraint inference](#hard-constraint-inference)) is still certain.
+- Links settle more slowly than with the paper's settings, so more pairs can be **Still uncertain** when the budget
+  runs out.
+- On Admin, **Entropy** no longer falls to zero, because the model allows for expert mistakes even on settled pairs,
+  and **Current EIG** is lower.
+- Results are not directly comparable with the paper's experiments. To reproduce the paper's behaviour, set
+  `EPSILON = 1e-6` and `WEIGHT_SCALE = 0.1` in `cape/likelihood.py`, and Beta Edge and Beta Dir to 10.
+
+The app also differs from the paper's code in these ways:
+
+| | Paper's code | App |
+| --- | --- | --- |
+| Starting distribution | Bootstrap linear-Gaussian fits (Sachs, CausalBench), a DAG-GFlowNet, or perturbed copies of the true graph (synthetic) | Samples from ArrowFM, a pretrained model: a skeleton and a node order per graph (see [ArrowFM](#arrowfm)) |
+| Graphs | Weighted | 0/1 |
+| Expert | Simulated from the true graph | Real people |
+| Answers | i → j, j → i, no link | Those three, plus **linked, direction unsure** (the model's link level), skips (no evidence) and Must hold rules: require, exclude, or block one direction, enforced exactly. Revisions and removals replay the answers from discovery |
+| Question selection | Screen the most uncertain unasked pairs, then pick the highest expected information gain; never ask a pair twice | The same |
+| Resampling | Systematic, when the effective sample size falls below a threshold (0.5) | The same |
+| Rejuvenation | After resampling, approximate Metropolis–Hastings edits (flip, add with a weight from [0.5, 1.5], remove) on half the particles, under a sparse prior | After every answer, exact block updates of one skeleton edge and a node-order swap under ArrowFM's distribution and the answers so far, plus fresh ArrowFM proposals (see [Posterior exploration](#posterior-exploration)) |
+
 ### How settled the model is
 
 For every unordered pair the model's belief is split between source → target, target → source and no direct

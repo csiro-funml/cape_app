@@ -18,8 +18,8 @@
     "particles": 500,
     "budget": 40,
     "screen_k": 200,
-    "beta_edge": 10.0,
-    "beta_dir": 10.0,
+    "beta_edge": 2.94,
+    "beta_dir": 1.47,
     "ess_threshold": 0.5,
     "rejuvenate_steps": 10,
     "seed": 123

@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 from cape_app import main, session as session_module
 from cape_app.arrowfm_prior import ArrowDiscovery, ArrowFmDiscoveryResult, orient_skeleton
 from cape_app.cape.dag_ops import is_acyclic
-from cape_app.cape.likelihood import answer_log_probabilities
+from cape_app.cape.likelihood import EPSILON, WEIGHT_SCALE, answer_log_probabilities
 from cape_app.cape.particle_posterior import ParticlePosterior
-from cape_app.config import SessionConfig
+from cape_app.config import SessionConfig, load_backend_config
 from cape_app.csv_upload import load_csv_dataset
 from cape_app.exploration import (
     LINKED, ExpertHistoryLikelihood, arrow_block_distribution, explore, fresh_log_acceptance,
@@ -26,6 +26,11 @@ DATA = b"a,b,c\n1,3,4\n2,1,2\n3,5,7\n4,2,3\n5,6,9\n"
 
 @pytest.fixture
 def arrow_session(monkeypatch):
+    return make_arrow_session(monkeypatch, SessionConfig(particles=40, rejuvenate_steps=1,
+                                                         beta_edge=2, beta_dir=2, ess_threshold=0, budget=1, seed=17))
+
+
+def make_arrow_session(monkeypatch, config):
     calls = []
 
     def discover(X, S, seed, **kwargs):
@@ -38,11 +43,7 @@ def arrow_session(monkeypatch):
         )
 
     monkeypatch.setattr(session_module, "make_q0_particles_arrowfm", discover)
-    session = CapeSession(
-        SessionConfig(particles=40, rejuvenate_steps=1,
-                   beta_edge=2, beta_dir=2, ess_threshold=0, budget=1, seed=17),
-        load_csv_dataset(DATA, "feedback.csv"),
-    )
+    session = CapeSession(config, load_csv_dataset(DATA, "feedback.csv"))
     session.discovery_calls = calls
     return session
 
@@ -59,7 +60,9 @@ def test_recovers_unrepresented_link_with_healthy_ess(arrow_session):
     state = submit(session)
     diagnostic = state["inference"]
     assert diagnostic["support_before"]["particles"] == 0
-    assert diagnostic["support_after"]["probability"] > .95
+    # A suggestion is evidence, not certainty: with beta_edge = beta_dir = 2 the expert is right about 88% of
+    # the time about the link and 98% about its direction. The exact posterior here is about 0.70.
+    assert .5 < diagnostic["support_after"]["probability"] < .99
     assert diagnostic["resamples"] == 0
     assert diagnostic["block_updates"] == 2 * session.config.particles
     assert diagnostic["fresh_proposals"] > 0
@@ -67,6 +70,17 @@ def test_recovers_unrepresented_link_with_healthy_ess(arrow_session):
     assert state["manual_count"] == 1
     assert state["current_query"]["source"] != "a" or state["current_query"]["target"] != "b"
     assert session.discovery_calls == [17]
+
+
+def test_with_default_reliability_a_suggestion_is_strong_evidence_and_must_hold_is_certain(monkeypatch):
+    defaults = load_backend_config().session
+    config = replace(defaults, particles=40, rejuvenate_steps=1, ess_threshold=0, budget=1, seed=17)
+
+    suggested = submit(make_arrow_session(monkeypatch, config))
+    assert .5 < suggested["marginals"][0][1] < .99  # Moves the link a long way, but not to certainty.
+
+    required = submit(make_arrow_session(monkeypatch, config), mode="hard")
+    assert required["marginals"][0][1] == pytest.approx(1)  # A Must hold rule holds in every graph.
 
 
 def test_removal_revision_rejects_both_directions(arrow_session):
@@ -86,7 +100,8 @@ def test_reversal_and_conflicting_cycle_stay_acyclic(arrow_session):
     session = arrow_session
     submit(session)
     reversed_state = submit(session, source="b", target="a", answer=0)
-    assert reversed_state["marginals"][1][0] > .95
+    assert reversed_state["marginals"][1][0] > .5  # Exact posterior about 0.54; the old direction is gone:
+    assert reversed_state["marginals"][0][1] < .05
     assert reversed_state["active_feedback"][0]["answer"] == 1
     submit(session, source="a", target="c")
     submit(session, source="c", target="b")
@@ -317,7 +332,8 @@ def test_linked_answer_is_the_link_level_of_the_hierarchical_expert_model():
     linked = ExpertHistoryLikelihood([(0, 1, LINKED)], config)(graphs)
     both = answer_log_probabilities(graphs, 0, 1, 3, 7)
     np.testing.assert_allclose(linked, np.logaddexp(both[:, 0], both[:, 1]))
-    score = np.maximum(np.log(1e-6 + np.abs(graphs[:, 0, 1]) / 0.1), np.log(1e-6 + np.abs(graphs[:, 1, 0]) / 0.1))
+    score = np.maximum(np.log(EPSILON + np.abs(graphs[:, 0, 1]) / WEIGHT_SCALE),
+                       np.log(EPSILON + np.abs(graphs[:, 1, 0]) / WEIGHT_SCALE))
     np.testing.assert_allclose(linked, -np.logaddexp(0, -3 * score))  # log sigmoid(beta_edge * score)
     assert linked[1] == pytest.approx(linked[2])  # says nothing about direction
     assert linked[1] > linked[3] > linked[0]

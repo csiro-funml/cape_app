@@ -51,8 +51,10 @@ class SessionConfig:
     particles: int = 500
     budget: int = 40
     screen_k: int = 200
-    beta_edge: float = 10.0
-    beta_dir: float = 10.0
+    # Used only when the config file leaves these out; kept equal to config.json (a test checks this). They assume
+    # the expert is right 95% of the time. See "Expert answer model" in docs/reference.md.
+    beta_edge: float = 2.94
+    beta_dir: float = 1.47
     ess_threshold: float = 0.5
     rejuvenate_steps: int = 10
     seed: int = 123
