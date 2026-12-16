@@ -15,7 +15,7 @@ function fixture() {
     active_feedback: [], current_query: { source: "A", target: "B" },
     // These must never be mistaken for the current posterior or exported.
     map_edges: [{ source: "B", target: "A", probability: 1 }],
-    config: { demo_password: "not-for-export" },
+    config: { app_password: "not-for-export" },
   };
 }
 

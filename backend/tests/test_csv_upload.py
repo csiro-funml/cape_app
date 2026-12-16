@@ -5,15 +5,15 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from cape_wellbeing import main
-from cape_wellbeing.arrowfm_prior import _load_predictor as LOAD_PREDICTOR  # Before conftest stubs it.
-from cape_wellbeing.config import DemoConfig
-from cape_wellbeing.csv_upload import MAX_CSV_BYTES, load_csv_dataset
-from cape_wellbeing.session import NO_DATA_MESSAGE, CapeDemoSession
+from cape_app import main
+from cape_app.arrowfm_prior import _load_predictor as LOAD_PREDICTOR  # Before conftest stubs it.
+from cape_app.config import SessionConfig
+from cape_app.csv_upload import MAX_CSV_BYTES, load_csv_dataset
+from cape_app.session import NO_DATA_MESSAGE, CapeSession
 
 
 CSV = b" rain , yield,temperature\n1,5,9\n2,3,8\n4,8,12\n6,11,10\n"
-CONFIG = DemoConfig(particles=12, budget=5, screen_k=10, ess_threshold=0.0)
+CONFIG = SessionConfig(particles=12, budget=5, screen_k=10, ess_threshold=0.0)
 
 
 def test_csv_standardizes_population_variance_and_preserves_headers():
@@ -86,9 +86,9 @@ def test_csv_byte_limit():
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(main, "session", CapeDemoSession(CONFIG))  # No data yet, as when the backend starts.
+    monkeypatch.setattr(main, "session", CapeSession(CONFIG))  # No data yet, as when the backend starts.
     with TestClient(main.create_app()) as test_client:
-        test_client.headers["X-Demo-Password"] = main.DEMO_PASSWORD
+        test_client.headers["X-App-Password"] = main.APP_PASSWORD
         yield test_client
 
 
@@ -134,9 +134,9 @@ def test_authenticated_upload_answer_reset_and_reconfigure(client):
 
 
 def test_upload_authentication_and_missing_fields(client):
-    client.headers.pop("X-Demo-Password")
+    client.headers.pop("X-App-Password")
     assert upload(client).status_code == 401
-    client.headers["X-Demo-Password"] = main.DEMO_PASSWORD
+    client.headers["X-App-Password"] = main.APP_PASSWORD
     assert client.post("/api/datasets/upload").status_code == 422
 
 
@@ -152,7 +152,7 @@ def test_failed_uploads_preserve_current_run(client):
         response = client.post("/api/datasets/upload", files={"file": ("data.csv", CSV)}, data={"session": settings})
         assert response.status_code == 400, response.text
         assert client.get("/api/state").json() == before
-    with mock.patch("cape_wellbeing.session.make_q0_particles_arrowfm", side_effect=ValueError("Discovery failed")):
+    with mock.patch("cape_app.session.make_q0_particles_arrowfm", side_effect=ValueError("Discovery failed")):
         assert upload(client).status_code == 400
         assert client.post("/api/reset").status_code == 400
         assert client.post("/api/config", json={"session": asdict(replace(CONFIG, particles=20))}).status_code == 400
@@ -161,7 +161,7 @@ def test_failed_uploads_preserve_current_run(client):
 
 def test_missing_arrowfm_preserves_previous_run(client):
     before = client.get("/api/state").json()
-    with mock.patch("cape_wellbeing.arrowfm_prior._load_predictor", LOAD_PREDICTOR), \
+    with mock.patch("cape_app.arrowfm_prior._load_predictor", LOAD_PREDICTOR), \
          mock.patch.dict("sys.modules", {"arrowfm": None}):
         response = upload(client)
     assert response.status_code == 400
@@ -178,7 +178,7 @@ def test_setup_needs_an_upload_before_anything_can_run(client):
 
 
 def test_small_upload_exhausts_available_pairs_cleanly():
-    session = CapeDemoSession(CONFIG, load_csv_dataset(CSV, "data.csv"))
+    session = CapeSession(CONFIG, load_csv_dataset(CSV, "data.csv"))
     for _ in range(3):
         assert session.current_query is not None
         session.answer(-1)
@@ -269,7 +269,7 @@ def test_preprocessing_report_persists_across_reset_and_reconfiguration(client):
 
 
 def test_arrowfm_receives_preprocessed_finite_numeric_data(client):
-    from cape_wellbeing.arrowfm_prior import ArrowDiscovery, ArrowFmDiscoveryResult
+    from cape_app.arrowfm_prior import ArrowDiscovery, ArrowFmDiscoveryResult
     expected = load_csv_dataset(MIXED_CSV, "mixed.csv").X
 
     def fake_arrowfm(X, S, **kwargs):
@@ -281,7 +281,7 @@ def test_arrowfm_receives_preprocessed_finite_numeric_data(client):
             discovery=ArrowDiscovery(np.full((3, 3), 0.2), np.zeros(3)),
         )
 
-    with mock.patch("cape_wellbeing.session.make_q0_particles_arrowfm", side_effect=fake_arrowfm) as discovery:
+    with mock.patch("cape_app.session.make_q0_particles_arrowfm", side_effect=fake_arrowfm) as discovery:
         response = upload(client, MIXED_CSV)
     assert response.status_code == 200, response.text
     discovery.assert_called_once()
@@ -384,7 +384,7 @@ def test_metadata_bom_whitespace_blanks_and_duplicate_display_labels(client):
 
 def test_metadata_selection_keeps_data_order_and_does_not_mutate_original_bundle():
     from copy import deepcopy
-    from cape_wellbeing.column_metadata import apply_column_metadata
+    from cape_app.column_metadata import apply_column_metadata
 
     bundle = load_csv_dataset(CSV, "observations.csv")
     original_data = bundle.X.copy()

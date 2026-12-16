@@ -33,7 +33,7 @@ export function runStatus(state, { resetting = false, processingFeedback = false
 }
 
 // The backend reports discovery stages (and particle counts where it has them); nothing is estimated here.
-// start_multi_demo.sh serves each user's own backend under /w/<workspace id>/; otherwise there is no prefix.
+// start_multi_app.sh serves each user's own backend under /w/<workspace id>/; otherwise there is no prefix.
 export function workspaceBase(pathname) {
   return pathname.match(/^\/w\/[^/]+/)?.[0] ?? "";
 }

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from cape_wellbeing.cape.likelihood import answer_log_probabilities, answer_probabilities
-from cape_wellbeing.cape.utils import entropy_categorical, normalize
+from cape_app.cape.likelihood import answer_log_probabilities, answer_probabilities
+from cape_app.cape.utils import entropy_categorical, normalize
 
 
 class ParticlePosterior:

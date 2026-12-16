@@ -3,9 +3,9 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from cape_wellbeing import main
-from cape_wellbeing.cape.dag_ops import is_acyclic
-from cape_wellbeing.session import CapeDemoSession
+from cape_app import main
+from cape_app.cape.dag_ops import is_acyclic
+from cape_app.session import CapeSession
 from sample_data import SAMPLE_CSV
 from test_csv_upload import CONFIG, upload
 
@@ -14,9 +14,9 @@ pytestmark = pytest.mark.real_arrowfm
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(main, "session", CapeDemoSession(CONFIG))
+    monkeypatch.setattr(main, "session", CapeSession(CONFIG))
     with TestClient(main.create_app()) as test_client:
-        test_client.headers["X-Demo-Password"] = main.DEMO_PASSWORD
+        test_client.headers["X-App-Password"] = main.APP_PASSWORD
         yield test_client
 
 

@@ -7,8 +7,8 @@ import io
 from dataclasses import replace
 from pathlib import Path
 
-from cape_wellbeing.csv_upload import MAX_CSV_BYTES
-from cape_wellbeing.datasets import DatasetBundle
+from cape_app.csv_upload import MAX_CSV_BYTES
+from cape_app.datasets import DatasetBundle
 
 
 def apply_column_metadata(bundle: DatasetBundle, content: bytes, filename: str) -> DatasetBundle:

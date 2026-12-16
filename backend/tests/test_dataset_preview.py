@@ -4,8 +4,8 @@ from unittest import mock
 import numpy as np
 import pytest
 
-from cape_wellbeing import main
-from cape_wellbeing.csv_upload import MAX_CSV_BYTES, load_csv_dataset
+from cape_app import main
+from cape_app.csv_upload import MAX_CSV_BYTES, load_csv_dataset
 from test_csv_upload import client, upload
 
 
@@ -25,7 +25,7 @@ def test_preview_is_read_only_bounded_and_does_not_run_discovery(client):
     before = deepcopy(main.session.state())
     rng = deepcopy(main.session.rng.bit_generator.state)
     with mock.patch.object(main.session, "reset", side_effect=AssertionError("Preview must not start a run")), \
-         mock.patch("cape_wellbeing.session.make_q0_particles_arrowfm", side_effect=AssertionError("No discovery")):
+         mock.patch("cape_app.session.make_q0_particles_arrowfm", side_effect=AssertionError("No discovery")):
         response = preview(client)
     assert response.status_code == 200, response.text
     result = response.json()
@@ -64,9 +64,9 @@ def test_invalid_preview_keeps_current_session(client, content, metadata, filena
 
 
 def test_preview_enforces_authentication_and_both_file_size_limits(client):
-    password = client.headers.pop("X-Demo-Password")
+    password = client.headers.pop("X-App-Password")
     assert preview(client).status_code == 401
-    client.headers["X-Demo-Password"] = password
+    client.headers["X-App-Password"] = password
     before = deepcopy(main.session.state())
     assert preview(client, content=b"x" * (MAX_CSV_BYTES + 1), metadata=None).status_code == 413
     assert preview(client, metadata=b"x" * (MAX_CSV_BYTES + 1)).status_code == 413
@@ -81,7 +81,7 @@ def test_preview_without_metadata_preserves_original_identifiers(client):
 
 def test_metadata_filters_preview_samples_and_discovery_input_identically(client):
     from test_csv_upload import MIXED_CSV, METADATA as SELECTION_METADATA
-    from cape_wellbeing.session import make_q0_particles_arrowfm
+    from cape_app.session import make_q0_particles_arrowfm
 
     before = deepcopy(main.session.state())
     result = preview(client, content=MIXED_CSV, metadata=SELECTION_METADATA).json()
@@ -91,7 +91,7 @@ def test_metadata_filters_preview_samples_and_discovery_input_identically(client
         "name": "temperature", "reason": "not_in_metadata",
     }
     assert main.session.state() == before
-    with mock.patch("cape_wellbeing.session.make_q0_particles_arrowfm", wraps=make_q0_particles_arrowfm) as discovery:
+    with mock.patch("cape_app.session.make_q0_particles_arrowfm", wraps=make_q0_particles_arrowfm) as discovery:
         response = upload(client, content=MIXED_CSV, metadata=("observations_metadata.csv", SELECTION_METADATA, "text/csv"))
     assert response.status_code == 200, response.text
     assert discovery.call_count == 1

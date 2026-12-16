@@ -12,18 +12,18 @@ from uuid import uuid4
 
 import numpy as np
 
-from cape_wellbeing.arrowfm_prior import make_q0_particles_arrowfm
-from cape_wellbeing.cape.particle_posterior import ParticlePosterior
-from cape_wellbeing.cape.questions import most_informative_pair, screen_pairs_uncertain
-from cape_wellbeing.cape.utils import entropy_categorical, ess
-from cape_wellbeing.config import DemoConfig
-from cape_wellbeing.constraints import conditioned_particles, constraint_mask, validate_constraints
-from cape_wellbeing.datasets import DatasetBundle
-from cape_wellbeing.exploration import LINKED, ExpertHistoryLikelihood, explore
-from cape_wellbeing.layout import EDGE_THRESHOLD, GRAPH_HEIGHT, GRAPH_WIDTH, compute_layout
-from cape_wellbeing.map_dag import compute_map_dag
-from cape_wellbeing.representative_dag import posterior_medoid
-from cape_wellbeing.uncertainty import UNCERTAIN_LINK_CONFIDENCE, link_uncertainty, uncertain_pairs
+from cape_app.arrowfm_prior import make_q0_particles_arrowfm
+from cape_app.cape.particle_posterior import ParticlePosterior
+from cape_app.cape.questions import most_informative_pair, screen_pairs_uncertain
+from cape_app.cape.utils import entropy_categorical, ess
+from cape_app.config import SessionConfig
+from cape_app.constraints import conditioned_particles, constraint_mask, validate_constraints
+from cape_app.datasets import DatasetBundle
+from cape_app.exploration import LINKED, ExpertHistoryLikelihood, explore
+from cape_app.layout import EDGE_THRESHOLD, GRAPH_HEIGHT, GRAPH_WIDTH, compute_layout
+from cape_app.map_dag import compute_map_dag
+from cape_app.representative_dag import posterior_medoid
+from cape_app.uncertainty import UNCERTAIN_LINK_CONFIDENCE, link_uncertainty, uncertain_pairs
 
 
 LABELS = {
@@ -70,14 +70,14 @@ def _ignore_progress(stage: str) -> None:
     pass
 
 
-class CapeDemoSession:
+class CapeSession:
     def __init__(
         self,
-        config: DemoConfig | None = None,
+        config: SessionConfig | None = None,
         bundle: DatasetBundle | None = None,
         progress: Callable[[str], None] = _ignore_progress,
     ):
-        self.config = config or DemoConfig()
+        self.config = config or SessionConfig()
         self._lock = threading.RLock()
         # Held while a replacement run is built, so only one discovery runs at a time.
         self._discovery_lock = threading.Lock()
@@ -130,7 +130,7 @@ class CapeDemoSession:
         self.last_metrics = self._compute_metrics(self._filtered_candidates())
         self.metric_history = [self._metric_snapshot()]
 
-    def reset(self, config: DemoConfig | None = None, bundle: DatasetBundle | None = None) -> dict[str, Any]:
+    def reset(self, config: SessionConfig | None = None, bundle: DatasetBundle | None = None) -> dict[str, Any]:
         if not self._discovery_lock.acquire(blocking=False):
             raise DiscoveryInProgressError("Causal discovery is already running. Wait for it to finish, then try again.")
         try:
@@ -142,7 +142,7 @@ class CapeDemoSession:
                 self.discovery_progress = {"stage": "Starting causal discovery"}
             # Discovery can take a while, so build the candidate without holding the
             # session lock: state polls and feedback on the current run keep working.
-            candidate = CapeDemoSession(config, bundle, progress=self._report_progress)
+            candidate = CapeSession(config, bundle, progress=self._report_progress)
             state = candidate.state()  # Serialize before touching live state.
             with self._lock:
                 self.__dict__.update({key: value for key, value in vars(candidate).items() if key not in _LIVE_ONLY})
@@ -152,7 +152,7 @@ class CapeDemoSession:
                 self.discovery_progress = None
             self._discovery_lock.release()
 
-    def reconfigure(self, config: DemoConfig) -> dict[str, Any]:
+    def reconfigure(self, config: SessionConfig) -> dict[str, Any]:
         return self.reset(config=config)
 
     def _report_progress(self, stage: str) -> None:
@@ -161,7 +161,7 @@ class CapeDemoSession:
 
     def _fork(self):
         """Isolate all mutable inference/session state before doing fallible work."""
-        candidate = object.__new__(CapeDemoSession)
+        candidate = object.__new__(CapeSession)
         shared = {*_LIVE_ONLY, "config", "bundle", "discovery", "_initial_particles",
                   "_initial_orders", "_initial_inference_rng"}
         candidate.__dict__ = {

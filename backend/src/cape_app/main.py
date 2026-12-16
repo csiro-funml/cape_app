@@ -8,24 +8,25 @@ from typing import Literal
 from fastapi import File, Form, Query, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
-from cape_wellbeing.config import (
+from cape_app.config import (
     ADMIN_PASSWORD_HEADER,
-    DemoConfig,
+    SessionConfig,
     HighlightingConfig,
+    check_particle_limit,
     dataclass_from_mapping,
     load_backend_config,
 )
-from cape_wellbeing.session import CapeDemoSession, DiscoveryInProgressError, StaleFeedbackError
-from cape_wellbeing.csv_upload import MAX_CSV_BYTES, load_csv_dataset
-from cape_wellbeing.column_metadata import apply_column_metadata
-from cape_wellbeing.dataset_preview import dataset_preview
-from cape_wellbeing.constraints import ConstraintConflictError
-from cape_wellbeing.event_log import EventLog
+from cape_app.session import CapeSession, DiscoveryInProgressError, StaleFeedbackError
+from cape_app.csv_upload import MAX_CSV_BYTES, load_csv_dataset
+from cape_app.column_metadata import apply_column_metadata
+from cape_app.dataset_preview import dataset_preview
+from cape_app.constraints import ConstraintConflictError
+from cape_app.event_log import EventLog
 
 
 backend_config = load_backend_config()
-session = CapeDemoSession(backend_config.session)  # No data, so no run, until Setup's first upload.
-DEMO_PASSWORD = backend_config.demo_password
+session = CapeSession(backend_config.session)  # No data, so no run, until Setup's first upload.
+APP_PASSWORD = backend_config.app_password
 event_log = EventLog(backend_config.event_log_dir, backend_config.workspace_id)
 
 
@@ -47,39 +48,28 @@ def _logged_run(state: dict) -> dict:
 
 
 def _password_is_valid(value: str | None) -> bool:
-    return bool(value) and hmac.compare_digest(value, backend_config.demo_password)
+    return bool(value) and hmac.compare_digest(value, backend_config.app_password)
 
 
 def _unauthorized_payload() -> dict[str, str]:
-    return {"detail": "Invalid demo password."}
+    return {"detail": "Invalid app password."}
 
 
 def _require_admin(value: str | None) -> None:
-    """Admin-only routes need the admin password as well as the demo password.
+    """Admin-only routes need the admin password as well as the app password.
 
-    403 rather than 401, so a wrong admin password never signs anyone out of the demo.
+    403 rather than 401, so a wrong admin password never signs anyone out of the app.
     """
     from fastapi import HTTPException
 
     if not backend_config.admin_password:
-        raise HTTPException(status_code=403, detail="Admin is not enabled on this server. Set CAPE_DEMO_ADMIN_PASSWORD to enable it.")
+        raise HTTPException(status_code=403, detail="Admin is not enabled on this server. Set CAPE_APP_ADMIN_PASSWORD to enable it.")
     if not value or not hmac.compare_digest(value, backend_config.admin_password):
         raise HTTPException(status_code=403, detail="Invalid admin password.")
 
 
 def _state_with_backend_config(state: dict) -> dict:
-    session_config = state["settings"]
-    highlighting_config = asdict(backend_config.highlighting)
-    return {
-        **state,
-        "settings": session_config,
-        "highlighting": highlighting_config,
-        "config": {
-            "source": backend_config.config_path,
-            "session": session_config,
-            "highlighting": highlighting_config,
-        },
-    }
+    return {**state, "highlighting": asdict(backend_config.highlighting)}
 
 
 class FeedbackGuard(BaseModel):
@@ -118,10 +108,12 @@ class ResetRequest(BaseModel):
     session: dict | None = None
 
 
-def _validated_session_config(values: dict) -> DemoConfig:
+def _validated_session_config(values: dict) -> SessionConfig:
     if not isinstance(values, dict):
         raise ValueError("session must be a JSON object")
-    return dataclass_from_mapping(DemoConfig, values, "session")
+    config = dataclass_from_mapping(SessionConfig, values, "session")
+    check_particle_limit(config, backend_config.max_particles)
+    return config
 
 
 def _apply_config_update(payload: ConfigUpdateRequest) -> dict:
@@ -147,7 +139,7 @@ def create_app():
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.responses import JSONResponse
 
-    app = FastAPI(title="CaPE Demo API")
+    app = FastAPI(title="CaPE app API")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -159,7 +151,7 @@ def create_app():
     )
 
     @app.middleware("http")
-    async def require_demo_password(request: Request, call_next):
+    async def require_app_password(request: Request, call_next):
         path = request.url.path
         if (
             path.startswith("/api/")

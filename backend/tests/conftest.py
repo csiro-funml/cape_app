@@ -7,7 +7,7 @@ import types
 import numpy as np
 import pytest
 
-from cape_wellbeing import arrowfm_prior
+from cape_app import arrowfm_prior
 
 
 class CorrelationPredictor:

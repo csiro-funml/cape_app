@@ -7,14 +7,14 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from cape_wellbeing import constraints as constraint_module, main
-from cape_wellbeing.arrowfm_prior import ArrowDiscovery
-from cape_wellbeing.cape.dag_ops import is_acyclic
-from cape_wellbeing.constraints import (
+from cape_app import constraints as constraint_module, main
+from cape_app.arrowfm_prior import ArrowDiscovery
+from cape_app.cape.dag_ops import is_acyclic
+from cape_app.constraints import (
     arrow_order_proposal, conditioned_particles, constraint_mask, forced_skeleton,
 )
-from cape_wellbeing.exploration import arrow_block_distribution, fresh_log_acceptance
-from cape_wellbeing.session import CapeDemoSession
+from cape_app.exploration import arrow_block_distribution, fresh_log_acceptance
+from cape_app.session import CapeSession
 from test_feedback import DATA, arrow_session, enumerated_reference, submit
 
 
@@ -37,7 +37,7 @@ def test_hard_requirement_recovers_empty_pool_even_with_exploration_disabled(arr
     s = arrow_session
     s.config = replace(s.config, rejuvenate_steps=0)
     # Hard evidence is an indicator; it must not also multiply a soft likelihood.
-    with mock.patch("cape_wellbeing.cape.particle_posterior.ParticlePosterior.reweight",
+    with mock.patch("cape_app.cape.particle_posterior.ParticlePosterior.reweight",
                     side_effect=AssertionError("hard evidence passed to soft likelihood")):
         state = hard(s)
     assert_valid(s)
@@ -86,7 +86,7 @@ def test_cycle_conflict_is_transactional_and_identifies_cycle(arrow_session):
 
 def test_constraint_revision_matches_current_evidence_replay(arrow_session):
     revised = arrow_session
-    reference = CapeDemoSession(revised.config, revised.bundle)
+    reference = CapeSession(revised.config, revised.bundle)
     hard(revised, answer=0)
     submit(revised, source="b", target="c", answer=2)
     revised.answer(-1)
@@ -102,7 +102,7 @@ def test_constraint_revision_matches_current_evidence_replay(arrow_session):
 
 def test_mode_change_and_removal_restore_current_evidence_only(arrow_session):
     s = arrow_session
-    reference = CapeDemoSession(s.config, s.bundle)
+    reference = CapeSession(s.config, s.bundle)
     hard(s)
     submit(s, answer=2)  # Explicitly change the earlier hard answer to soft.
     submit(reference, answer=2)
@@ -125,20 +125,20 @@ def test_failed_constraint_initialization_and_removal_roll_back(arrow_session):
     s = arrow_session
     hard(s)
     before = s.state()
-    with mock.patch("cape_wellbeing.session.conditioned_particles", side_effect=ValueError("failed")):
+    with mock.patch("cape_app.session.conditioned_particles", side_effect=ValueError("failed")):
         with pytest.raises(ValueError, match="failed"):
             hard(s, answer=1)
     assert s.state() == before
     submit(s, source="b", target="c")
     before = s.state()
-    with mock.patch("cape_wellbeing.session.explore", side_effect=ValueError("failed")):
+    with mock.patch("cape_app.session.explore", side_effect=ValueError("failed")):
         with pytest.raises(ValueError, match="failed"):
             remove(s)
     assert s.state() == before
 
 
 def test_constraint_budget_removal_and_scheduling(arrow_session):
-    s = CapeDemoSession(replace(arrow_session.config, budget=2), arrow_session.bundle)
+    s = CapeSession(replace(arrow_session.config, budget=2), arrow_session.bundle)
     q = s.current_query
     hard(s, source=q["source"], target=q["target"])
     assert s.guided_round == 0 and s.manual_count == 1
@@ -154,7 +154,7 @@ def test_constraints_api_guards_modes_and_removal(arrow_session, monkeypatch):
     s = arrow_session
     monkeypatch.setattr(main, "session", s)
     client = TestClient(main.create_app())
-    client.headers[main.backend_config.password_header] = main.DEMO_PASSWORD
+    client.headers[main.backend_config.password_header] = main.APP_PASSWORD
     payload = dict(source="a", target="b", answer=3, mode="hard",
                    run_id=s.run_id, revision=s.revision, request_id="hard-1")
     assert client.post("/api/feedback", json={**payload, "mode": "soft"}).status_code == 400
@@ -256,7 +256,7 @@ def test_cycle_api_returns_run_scoped_path_without_committing(arrow_session, mon
     rng_before = s.rng.bit_generator.state
     monkeypatch.setattr(main, "session", s)
     client = TestClient(main.create_app())
-    client.headers[main.backend_config.password_header] = main.DEMO_PASSWORD
+    client.headers[main.backend_config.password_header] = main.APP_PASSWORD
     response = client.post("/api/feedback", json={
         "source": "c", "target": "a", "answer": 0, "mode": "hard",
         "run_id": s.run_id, "revision": s.revision, "request_id": "cycle-path",

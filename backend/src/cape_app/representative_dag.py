@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from cape_wellbeing.cape.dag_ops import is_acyclic
+from cape_app.cape.dag_ops import is_acyclic
 
 
 TIE_TOLERANCE = 1e-12

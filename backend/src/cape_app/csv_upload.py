@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import numpy as np
 
-from cape_wellbeing.datasets import DatasetBundle
+from cape_app.datasets import DatasetBundle
 
 MAX_CSV_BYTES = 10 * 1024 * 1024
 MAX_CSV_ROWS = 10_000

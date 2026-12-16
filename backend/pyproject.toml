@@ -3,10 +3,10 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cape-wellbeing"
+name = "cape-app"
 version = "0.1.0"
-description = "FastAPI backend for the CaPE web demo, with ArrowFM causal discovery."
-license = "MIT"
+description = "FastAPI backend for the CaPE app, with ArrowFM causal discovery."
+license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.168",
@@ -19,6 +19,9 @@ dependencies = [
     "arrowfm @ git+https://github.com/ryan-thompson/arrowfm.git",  # brings in PyTorch
 ]
 
+[project.urls]
+Homepage = "https://csiro-funml.github.io/CaPE/"
+
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.28"]
 
@@ -26,7 +29,7 @@ dev = ["pytest>=8", "httpx>=0.28"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-cape_wellbeing = ["config.json"]
+cape_app = ["config.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

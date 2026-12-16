@@ -6,11 +6,11 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-import cape_wellbeing.session as session_module
-from cape_wellbeing.cape.dag_ops import is_acyclic
-from cape_wellbeing.arrowfm_prior import _load_predictor as LOAD_PREDICTOR  # Before conftest stubs it.
-from cape_wellbeing.main import DEMO_PASSWORD, ResetRequest, _password_is_valid
-from cape_wellbeing.session import NO_DATA_MESSAGE, CapeDemoSession, DemoConfig, DiscoveryInProgressError
+import cape_app.session as session_module
+from cape_app.cape.dag_ops import is_acyclic
+from cape_app.arrowfm_prior import _load_predictor as LOAD_PREDICTOR  # Before conftest stubs it.
+from cape_app.main import APP_PASSWORD, ResetRequest, _password_is_valid
+from cape_app.session import NO_DATA_MESSAGE, CapeSession, SessionConfig, DiscoveryInProgressError
 from sample_data import sample_bundle
 
 
@@ -18,8 +18,8 @@ BUNDLE = sample_bundle()
 
 
 def make_session():
-    return CapeDemoSession(
-        DemoConfig(
+    return CapeSession(
+        SessionConfig(
             particles=30,
             budget=5,
             screen_k=20,
@@ -46,7 +46,7 @@ def test_session_initialization_returns_state_with_query():
 
 
 def test_without_data_there_is_no_run_until_an_upload_starts_one():
-    session = CapeDemoSession(DemoConfig(particles=30, budget=5, screen_k=20, seed=321))
+    session = CapeSession(SessionConfig(particles=30, budget=5, screen_k=20, seed=321))
     state = session.state()
     assert state["run_started"] is False and state["dataset"] is None and state["current_query"] is None
     assert set(state) == set(make_session().state())  # The same fields as a running session.
@@ -76,7 +76,7 @@ def test_answers_update_logs_for_all_labels():
 
 
 def test_graph_dimensions_are_fixed_constants():
-    from cape_wellbeing.layout import GRAPH_HEIGHT, GRAPH_WIDTH
+    from cape_app.layout import GRAPH_HEIGHT, GRAPH_WIDTH
 
     session = make_session()
     state = session.state()
@@ -89,7 +89,7 @@ def test_skeleton_graph_spreads_tied_isolated_nodes_across_neighbors():
     # A very sparse marginals matrix (as e.g. ArrowFM can produce) leaves many
     # nodes with zero signal to everyone, tying for "best" fallback neighbor.
     # They must not all collapse onto the same single anchor node.
-    from cape_wellbeing.layout import EDGE_THRESHOLD, _skeleton_graph
+    from cape_app.layout import EDGE_THRESHOLD, _skeleton_graph
 
     var_names = ["hub", "a", "b", "c", "d"]
     marginals = np.zeros((5, 5))
@@ -112,7 +112,7 @@ def test_compute_layout_packs_disconnected_components_into_separate_regions():
     # arbitrarily far apart. Packing each component into its own region
     # should keep same-component nodes closer together than any pair split
     # across components.
-    from cape_wellbeing.layout import compute_layout
+    from cape_app.layout import compute_layout
 
     var_names = ["a1", "a2", "b1", "b2", "c1", "c2", "c3"]
     marginals = np.zeros((7, 7))
@@ -135,7 +135,7 @@ def test_compute_layout_packs_disconnected_components_into_separate_regions():
 def test_layout_fills_the_canvas_and_keeps_labels_apart():
     from itertools import combinations
 
-    from cape_wellbeing.layout import GRAPH_HEIGHT, GRAPH_MARGIN, GRAPH_WIDTH, LABEL_CLEARANCE
+    from cape_app.layout import GRAPH_HEIGHT, GRAPH_MARGIN, GRAPH_WIDTH, LABEL_CLEARANCE
 
     layout = make_session().layout
     xs, ys = np.array(list(layout.values())).T
@@ -164,7 +164,7 @@ def test_fresh_exploration_runs_after_resampling():
     # Independent proposals need not be accepted when the expert history strongly
     # disagrees. Check that valid exploration is attempted rather than forcing
     # diversity by accepting mutations outside the discovery distribution.
-    session = CapeDemoSession(DemoConfig(particles=30, budget=8, screen_k=20, seed=321, ess_threshold=0.99), BUNDLE)
+    session = CapeSession(SessionConfig(particles=30, budget=8, screen_k=20, seed=321, ess_threshold=0.99), BUNDLE)
 
     for _ in range(6):
         if session.state()["current_query"] is None:
@@ -261,9 +261,9 @@ def test_reset_request_rejects_dataset_payload():
         raise AssertionError("reset request should reject unknown dataset fields")
 
 
-def test_demo_password_validation():
-    assert _password_is_valid(DEMO_PASSWORD) is True
-    assert _password_is_valid(f"{DEMO_PASSWORD}-wrong") is False
+def test_app_password_validation():
+    assert _password_is_valid(APP_PASSWORD) is True
+    assert _password_is_valid(f"{APP_PASSWORD}-wrong") is False
     assert _password_is_valid(None) is False
 
 
@@ -346,7 +346,7 @@ def test_discovery_produces_acyclic_particles_with_latent_orders():
 
 
 def test_arrowfm_samples_are_always_acyclic():
-    from cape_wellbeing.arrowfm_prior import ArrowDiscovery
+    from cape_app.arrowfm_prior import ArrowDiscovery
 
     rng = np.random.default_rng(1)
     d = 8

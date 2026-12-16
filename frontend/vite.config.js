@@ -1,13 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-const backendPort = process.env.CAPE_DEMO_BACKEND_PORT || "8000";
-// start_multi_demo.sh runs one backend per workspace and sets this to "id=port,id=port". Each workspace is then
+const backendPort = process.env.CAPE_APP_BACKEND_PORT || "8000";
+// start_multi_app.sh runs one backend per workspace and sets this to "id=port,id=port". Each workspace is then
 // served under /w/<id>/ and its API calls reach only its own backend.
-const workspacePorts = (process.env.CAPE_DEMO_WORKSPACE_PORTS || "").split(",").filter(Boolean).map((entry) => entry.split("="));
+const workspacePorts = (process.env.CAPE_APP_WORKSPACE_PORTS || "").split(",").filter(Boolean).map((entry) => entry.split("="));
 // Host names the dev server answers to besides localhost, comma-separated: needed behind a proxy that passes on the
 // public host name. A proxy that rewrites the Host header to localhost needs none.
-const allowedHosts = (process.env.CAPE_DEMO_ALLOWED_HOSTS || "").split(",").filter(Boolean);
+const allowedHosts = (process.env.CAPE_APP_ALLOWED_HOSTS || "").split(",").filter(Boolean);
 
 const proxy = workspacePorts.length
   ? Object.fromEntries([

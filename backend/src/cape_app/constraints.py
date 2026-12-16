@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from cape_wellbeing.arrowfm_prior import orient_skeleton
+from cape_app.arrowfm_prior import orient_skeleton
 
 
 class ConstraintConflictError(ValueError):

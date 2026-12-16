@@ -5,12 +5,12 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from cape_wellbeing import main
-from cape_wellbeing.cape.dag_ops import is_acyclic
-from cape_wellbeing.cape.particle_posterior import ParticlePosterior
-from cape_wellbeing.constraints import constraint_mask
-from cape_wellbeing.representative_dag import posterior_medoid
-from cape_wellbeing.session import StaleFeedbackError
+from cape_app import main
+from cape_app.cape.dag_ops import is_acyclic
+from cape_app.cape.particle_posterior import ParticlePosterior
+from cape_app.constraints import constraint_mask
+from cape_app.representative_dag import posterior_medoid
+from cape_app.session import StaleFeedbackError
 from test_feedback import arrow_session, submit
 
 
@@ -151,7 +151,7 @@ def test_export_api_authentication_staleness_and_serialization(arrow_session, mo
         url = "/api/export/representative-dag"
         params = {"run_id": s.run_id, "revision": s.revision}
         assert client.get(url, params=params).status_code == 401
-        client.headers[main.backend_config.password_header] = main.DEMO_PASSWORD
+        client.headers[main.backend_config.password_header] = main.APP_PASSWORD
         assert client.get(url).status_code == 422
         assert client.get(url, params={**params, "revision": -1}).status_code == 422
         response = client.get(url, params=params)

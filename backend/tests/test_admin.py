@@ -1,21 +1,21 @@
-"""Admin is for the demo team: its controls need the admin password as well as the demo password."""
+"""Admin is for the CaPE team: its controls need the admin password as well as the app password."""
 from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from cape_wellbeing import main
-from cape_wellbeing.config import ADMIN_PASSWORD_ENV_VAR, ADMIN_PASSWORD_HEADER, load_backend_config
-from cape_wellbeing.session import CapeDemoSession, DemoConfig
+from cape_app import main
+from cape_app.config import ADMIN_PASSWORD_ENV_VAR, ADMIN_PASSWORD_HEADER, load_backend_config
+from cape_app.session import CapeSession, SessionConfig
 from sample_data import sample_bundle
 
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(main, "session", CapeDemoSession(DemoConfig(particles=10, screen_k=5, budget=2), sample_bundle()))
+    monkeypatch.setattr(main, "session", CapeSession(SessionConfig(particles=10, screen_k=5, budget=2), sample_bundle()))
     monkeypatch.setattr(main, "backend_config", replace(main.backend_config, admin_password="team-only"))
     with TestClient(main.create_app()) as test_client:
-        test_client.headers[main.backend_config.password_header] = main.DEMO_PASSWORD
+        test_client.headers[main.backend_config.password_header] = main.APP_PASSWORD
         yield test_client
 
 

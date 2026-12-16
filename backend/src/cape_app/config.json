@@ -1,6 +1,6 @@
 {
-  "demo_password": "cape-demo",
-  "password_header": "x-demo-password",
+  "app_password": "cape-app",
+  "password_header": "x-app-password",
   "cors_allow_origins": [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -10,6 +10,7 @@
   "cors_allow_credentials": true,
   "cors_allow_methods": ["*"],
   "cors_allow_headers": ["*"],
+  "max_particles": 2000,
   "highlighting": {
     "min_link_probability": 0.04
   },
