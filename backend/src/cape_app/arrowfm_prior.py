@@ -14,6 +14,10 @@ _ARROWFM_INSTALL_HINT = (
 
 PROBABILITY_EPSILON = 1e-12
 
+# The version of ArrowFM's weights on Hugging Face (ryan-thompson/arrowfm-base) that the app is tested with.
+# Change it together with the arrowfm commit in pyproject.toml; see "ArrowFM version" in INSTALL.md.
+ARROWFM_WEIGHTS_REVISION = "49a256f80fd38e2df85b974fd00bdc202322dae8"
+
 
 def orient_skeleton(skeleton: np.ndarray, order: np.ndarray) -> np.ndarray:
     ranks = np.empty(len(order), dtype=int)
@@ -76,7 +80,8 @@ def _load_predictor(device: str | None):
     except ImportError as exc:
         raise ValueError(_ARROWFM_INSTALL_HINT) from exc
     try:
-        predictor = ArrowPredictor(device=device) if device else ArrowPredictor()
+        options = {"device": device} if device else {}
+        predictor = ArrowPredictor(revision=ARROWFM_WEIGHTS_REVISION, **options)
     except Exception as exc:
         raise ValueError(
             f"Failed to initialize ArrowFM (weights are fetched from Hugging Face at runtime; "

@@ -16,7 +16,7 @@ dependencies = [
     "numpy>=1.24",
     "networkx>=3.0",
     "scipy>=1.10",  # networkx's Kamada-Kawai graph layout needs it
-    "arrowfm @ git+https://github.com/ryan-thompson/arrowfm.git",  # brings in PyTorch
+    "arrowfm @ git+https://github.com/ryan-thompson/arrowfm.git@3f9a22ce667ab7fe3a8cb982637831f94ce8dfbd",  # tested commit; brings in PyTorch
 ]
 
 [project.urls]

@@ -40,10 +40,12 @@ settings above it return 400), and expert graph highlighting rules are configura
 Discovery uses ArrowFM, a pretrained zero-shot foundation model for causal discovery
 (https://github.com/ryan-thompson/arrowfm). It is installed with the backend and brings in PyTorch. It downloads
 its pretrained weights from Hugging Face the first time it runs, so the backend's machine needs network access
-then. If the package is missing or the weights can't be fetched, discovery fails with an actionable error and the
-previous run stays intact. The model runs on the CPU, even on a machine with a GPU: the app doesn't ask ArrowFM for
-one. On a 4-core CPU, a run takes under a second for 600 rows of 8 variables and about 50 seconds at the upload
-limits (10,000 rows, 50 variables).
+then. The code and the weights are both pinned to tested versions (`backend/pyproject.toml` and
+`ARROWFM_WEIGHTS_REVISION` in `arrowfm_prior.py`); see [ArrowFM version](../INSTALL.md#arrowfm-version). If the
+package is missing or the weights can't be fetched, discovery fails with an actionable error and the previous run
+stays intact. The model runs on the CPU, even on a machine with a GPU: the app doesn't ask ArrowFM for one. On a
+4-core CPU, a run takes under a second for 600 rows of 8 variables and about 50 seconds at the upload limits
+(10,000 rows, 50 variables).
 
 ArrowFM has no native ensemble output and its predictions barely change when it is run on resamples of
 the same dataset (verified empirically), so `arrowfm_prior.py` runs it exactly **once**
