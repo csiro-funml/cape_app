@@ -49,6 +49,9 @@ Keep in mind:
 
 - **Everyone on the same link shares one run.** Any expert's answer updates the model for everybody, and starting
   a new run clears all answers for everyone connected.
+- **Anyone with the app password can start a new run.** Setup isn't protected separately, so uploading data,
+  restarting discovery or applying new settings from any browser clears everyone's answers. Share the password only
+  with people you trust with the run.
 - **Runs live in memory.** If the server restarts, the uploaded data and the run are gone and Setup waits for a new
   upload. [Export](#export-files) anything you want to keep. The server still keeps a log of every expert answer
   for the CaPE team.

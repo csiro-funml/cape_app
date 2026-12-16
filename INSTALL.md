@@ -27,7 +27,7 @@ this file.
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-# Linux without an NVIDIA GPU only: CPU-only PyTorch, a much smaller download. Skip this line on macOS or to use a GPU.
+# Linux only: CPU-only PyTorch, a much smaller download. The app runs ArrowFM on the CPU. Skip this line on macOS.
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -e './backend[dev]'
 
@@ -38,8 +38,8 @@ cd ..
 
 Some notes on these commands:
 
-- **PyTorch** comes in with ArrowFM. On Linux the default build includes CUDA libraries for NVIDIA GPUs, which most
-  machines running the app don't need, so install the CPU-only build first. On macOS the default build is already small, so
+- **PyTorch** comes in with ArrowFM. On Linux the default build includes CUDA libraries for NVIDIA GPUs, which the app
+  doesn't use (it runs ArrowFM on the CPU), so install the CPU-only build first. On macOS the default build is already small, so
   skip that line.
 - **`-e`** installs the backend in editable mode, so code changes take effect without reinstalling.
 - **`[dev]`** adds `pytest` and `httpx` for the backend tests. Leave it out on a server that only runs the app.
@@ -63,6 +63,9 @@ pip install -e './backend[dev]'
 - **Stop the running app before you pull** an update that renames it (see the next point), with Ctrl+C or the
   `kill` line in [Running the app](README.md#running-the-app). The new `restart.sh` and PID file look for the new
   names, so they can't find or stop an instance started under the old ones.
+- **Restart the app after `npm ci`.** A running app keeps the Vite it started with. Vite 6.4.6 fixes a critical
+  flaw (CVE-2026-140097) that lets anyone who can reach the app run code on its machine; it affects Vite 6.4.5 and
+  earlier whenever the app is reachable from other machines, for example behind Caddy.
 - **The demo is now the CaPE app.** The scripts, settings and package were renamed, and the old names are no longer
   read. **Rename your passwords file and settings**, or the app starts with the published default password:
 
@@ -138,7 +141,7 @@ Optional extra:
 | Package | Version | Used for |
 | --- | --- | --- |
 | `react`, `react-dom` | `^19.0.0` | The user interface |
-| `vite` | `^6.4.3` | The dev server that serves the app and proxies `/api` to the backends, and the production build |
+| `vite` | `^6.4.6` | The dev server that serves the app and proxies `/api` to the backends, and the production build |
 | `@vitejs/plugin-react` | `^4.7.0` | JSX support in Vite |
 | `lucide-react` | `^0.468.0` | Icons |
 
