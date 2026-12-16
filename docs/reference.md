@@ -1,7 +1,7 @@
-# CaPE demo technical reference
+# CaPE app technical reference
 
-How the demo works, for people changing or deploying it. To use the demo, see [USER_GUIDE.md](../USER_GUIDE.md); to
-install it, [INSTALL.md](../INSTALL.md); to run it, [README.md](../README.md#running-the-demo).
+How the app works, for people changing or deploying it. To use the app, see [USER_GUIDE.md](../USER_GUIDE.md); to
+install it, [INSTALL.md](../INSTALL.md); to run it, [README.md](../README.md#running-the-app).
 
 Contents: [Backend](#backend) · [Data upload](#data-upload) · [Expert feedback and revisions](#expert-feedback-and-revisions)
 · [Inference](#inference) · [Admin metric charts](#admin-metric-charts) · [Event log](#event-log) ·
@@ -9,30 +9,31 @@ Contents: [Backend](#backend) · [Data upload](#data-upload) · [Expert feedback
 
 ## Backend
 
-`./start_demo.sh` (see [Running the demo](../README.md#running-the-demo)) is the easiest way to start both servers. It keeps
-per-user runtime files under `/tmp/cape-demo-$USER` by default, so users do not need write permission in this
+`./start_app.sh` (see [Running the app](../README.md#running-the-app)) is the easiest way to start both servers. It keeps
+per-user runtime files under `/tmp/cape-app-$USER` by default, so users do not need write permission in this
 folder. The exception is the [event log](#event-log), which goes to `event_logs/` here so that it is kept; set
-`CAPE_DEMO_EVENT_LOG_DIR` to log somewhere else you can write to. If this folder's `.venv` is not readable, set
-`CAPE_DEMO_VENV` to a venv that has the backend installed (see [INSTALL.md](../INSTALL.md)).
+`CAPE_APP_EVENT_LOG_DIR` to log somewhere else you can write to. If this folder's `.venv` is not readable, set
+`CAPE_APP_VENV` to a venv that has the backend installed (see [INSTALL.md](../INSTALL.md)).
 
 To start the backend by hand instead:
 
 ```bash
 source .venv/bin/activate
-export CAPE_DEMO_PASSWORD="choose-a-password"
-uvicorn cape_wellbeing.main:app --host 127.0.0.1 --port 8000
+export CAPE_APP_PASSWORD="choose-a-password"
+uvicorn cape_app.main:app --host 127.0.0.1 --port 8000
 ```
 
-The backend's settings are in `backend/src/cape_wellbeing/config.json`, which is installed with it. To use
-different settings, point `CAPE_DEMO_CONFIG` at another JSON file with the same layout. `CAPE_DEMO_PASSWORD`
+The backend's settings are in `backend/src/cape_app/config.json`, which is installed with it. To use
+different settings, point `CAPE_APP_CONFIG` at another JSON file with the same layout. `CAPE_APP_PASSWORD`
 overrides the configured password for deployment/secrets.
 
-The backend requires `X-Demo-Password` on all `/api/*` routes except `/api/health`. Admin-only controls also
+The backend requires `X-App-Password` on all `/api/*` routes except `/api/health`. Admin-only controls also
 require the admin password in `X-Admin-Password`: `GET /api/admin` (checks it) and
-`POST /api/config` when it changes `highlighting`. Set it with `CAPE_DEMO_ADMIN_PASSWORD` (or `admin_password` in
+`POST /api/config` when it changes `highlighting`. Set it with `CAPE_APP_ADMIN_PASSWORD` (or `admin_password` in
 the config file; keep it out of version control). Without one, Admin is disabled. A missing or wrong admin password
-returns 403, not 401, so it never signs anyone out of the demo. Setup's discovery routes, Expert's routes and
-`/api/state` need only the demo password, so regular users can still load data and run discovery. The header name, CORS origins, session parameters, and expert graph highlighting rules are configurable in `config.json`. If no password override is set, local development uses `cape-demo`.
+returns 403, not 401, so it never signs anyone out of the app. Setup's discovery routes, Expert's routes and
+`/api/state` need only the app password, so regular users can still load data and run discovery. The header name, CORS origins, session parameters, the most particles a run may use (`max_particles`; session
+settings above it return 400), and expert graph highlighting rules are configurable in `config.json`. If no password override is set, local development uses `cape-app`.
 
 ### ArrowFM
 
@@ -69,7 +70,10 @@ excludes possible edges. Graph display and context-highlighting thresholds only 
 
 The backend exposes:
 
+- `GET /api/health`, which needs no password
 - `GET /api/state`
+- `GET /api/admin`, which checks the admin password
+- `GET /api/export/representative-dag` (see [Exporting the current graph](#exporting-the-current-graph))
 - `POST /api/answer` with `{ "answer": -1 | 0 | 1 | 2 | 5 }`
 - `POST /api/feedback` with an explicit pair, answer, and concurrency tokens (see below)
 - `POST /api/config` with `{ "session": { ... }, "highlighting": { ... } }`
@@ -77,7 +81,7 @@ The backend exposes:
 - `POST /api/datasets/preview` and `POST /api/datasets/upload` (multipart CSV; see above)
 
 Answer labels: `0 = source -> target`, `1 = target -> source`, `2 = no direct edge`, `-1 = not sure`.
-The demo adds `5 = linked, direction unsure` (label `linked`), a suggestion that a direct link exists without
+The app adds `5 = linked, direction unsure` (label `linked`), a suggestion that a direct link exists without
 saying which way. The expert model is hierarchical (whether there is a link, then its direction given a link), so
 this answer's likelihood is the model's own link level, `p(i -> j) + p(j -> i) = sigmoid(beta_edge * max(s_ij, s_ji))`:
 it is evidence for a link and says nothing about direction. `exploration.answer_log_likelihoods` computes it, and
@@ -164,9 +168,9 @@ and clears feedback for everyone connected. Failed uploads or discovery attempts
 the previous run intact. Uploads are held in memory; resetting or changing run settings
 reuses the active data. Replacing the upload discards it, and restarting the backend
 discards all data: Setup then waits for a new upload. No uploaded dataset library is saved on disk.
-Uploads come without a reference graph, so the demo reports how settled the model is (entropy, effective sample
+Uploads come without a reference graph, so the app reports how settled the model is (entropy, effective sample
 size, uncertain links), not its accuracy against a known graph.
-To give each user a separate session, start the demo with `./start_multi_demo.sh` (see [Several users at once](../README.md#several-users-at-once));
+To give each user a separate session, start the app with `./start_multi_app.sh` (see [Several users at once](../README.md#several-users-at-once));
 each workspace then has its own backend process.
 
 ### Upload API
@@ -340,7 +344,7 @@ the frontend sends guards and suppresses polling responses from before a submiss
 ## Inference
 
 The posterior over graphs is a weighted set of particles (candidate DAGs) sampled from ArrowFM's discovery
-distribution and updated by expert feedback. The inference core is in `backend/src/cape_wellbeing/cape/`.
+distribution and updated by expert feedback. The inference core is in `backend/src/cape_app/cape/`.
 
 ### How settled the model is
 
@@ -366,7 +370,7 @@ inference or query-selection steps.
 
 ### Posterior exploration
 
-The demo uses stable log likelihoods for weighting and exploration. ESS controls resampling;
+The app uses stable log likelihoods for weighting and exploration. ESS controls resampling;
 exploration runs after every non-skipped answer, including the newest evidence. `rejuvenate_steps` sets the
 number of sweeps (10 by default); zero disables exploration. Each sweep makes two kinds of move:
 
@@ -436,9 +440,9 @@ and removals. Revision entries also appear under their corresponding evidence ty
 ## Event log
 
 Each backend appends the expert feedback given in its workspace to `<workspace id>.jsonl` in
-`CAPE_DEMO_EVENT_LOG_DIR`, one JSON object per line. The file is kept across restarts, unlike the in-memory run.
-`start_demo.sh` and `start_multi_demo.sh` set the directory to `event_logs/` in this folder (git-ignored) unless you
-set it yourself; a single backend writes `default.jsonl`. Without `CAPE_DEMO_EVENT_LOG_DIR`, for example when you start
+`CAPE_APP_EVENT_LOG_DIR`, one JSON object per line. The file is kept across restarts, unlike the in-memory run.
+`start_app.sh` and `start_multi_app.sh` set the directory to `event_logs/` in this folder (git-ignored) unless you
+set it yourself; a single backend writes `default.jsonl`. Without `CAPE_APP_EVENT_LOG_DIR`, for example when you start
 `uvicorn` by hand or run the tests, nothing is logged. The backend creates the directory readable only by its own
 user. If a write fails, for example because the disk is full, the answer is still saved and the backend's own log
 reports the failure. Nothing about how people use the pages, their connections or their addresses is recorded.
@@ -470,17 +474,17 @@ cd frontend
 npm run dev
 ```
 
-Open the dashboard and enter the same password configured in `CAPE_DEMO_PASSWORD`.
+Open the dashboard and enter the same password configured in `CAPE_APP_PASSWORD`.
 
 - Setup: `http://127.0.0.1:5173/setup`
 - Expert dashboard: `http://127.0.0.1:5173/expert`
 - Admin dashboard: `http://127.0.0.1:5173/admin`
 
-The Vite dev server proxies `/api` to `http://127.0.0.1:8000`. Under `./start_multi_demo.sh`, the app is served
+The Vite dev server proxies `/api` to `http://127.0.0.1:8000`. Under `./start_multi_app.sh`, the app is served
 under `/w/<workspace id>/` instead, and Vite proxies `/w/<id>/api` to that workspace's own backend (from
-`CAPE_DEMO_WORKSPACE_PORTS`, which the script sets); any other API path returns 404.
+`CAPE_APP_WORKSPACE_PORTS`, which the script sets); any other API path returns 404.
 
-The demo uses a single shared session. Setup loads data and configures
+The app uses a single shared session. Setup loads data and configures
 session parameters; starting discovery replaces the shared run. A summary across all three tabs
 shows the active dataset, model, run status, question progress, review count, and run/revision identifier.
 Setup drafts are labelled separately. Tab links and browser Back/Forward switch workspaces without
@@ -489,7 +493,7 @@ preview, unfinished answers, graph zoom, and tab scroll positions in memory. **D
 Setup restores the active configuration without changing the shared session. Browser refresh still
 starts a fresh page; files and drafts are not persisted to disk. Explicit activity links open the
 current review for that pair, while plain tab navigation preserves an unfinished review.
-All three tabs use the same demo password; Admin also needs the admin password, entered at `/admin` and kept for
+All three tabs use the same app password; Admin also needs the admin password, entered at `/admin` and kept for
 the browser tab. The Admin link appears in the navigation only after it is unlocked.
 
 A connection indicator distinguishes a current response from interrupted polling. **Retry connection**

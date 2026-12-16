@@ -8,10 +8,10 @@ import { contextSliderNote, contextThresholdRange, defaultContextThreshold, DEFA
 import { SETTING_GROUPS, reviewLink, readReviewLink, workspaceBase, runStatus, ACTIVITY_FILTERS, matchesActivity, sessionReviews, graphBounds, uncertaintyChange, changedLinks, uncertaintySinceDiscovery, formatPercent, budgetSummary, twoStepAnswer, revealedEdges, REVEAL_FRAMES, shortLabel } from "./workspace.js";
 import "./styles.css";
 
-// Empty for a single demo; /w/<id> when start_multi_demo.sh gives each user their own backend.
+// Empty for a single backend; /w/<id> when start_multi_app.sh gives each user their own backend.
 const BASE = workspaceBase(window.location.pathname);
-const PASSWORD_STORAGE_KEY = "cape_demo_password";
-const ADMIN_PASSWORD_STORAGE_KEY = "cape_demo_admin_password";
+const PASSWORD_STORAGE_KEY = "cape_app_password";
+const ADMIN_PASSWORD_STORAGE_KEY = "cape_app_admin_password";
 const THRESHOLD_SLIDER_STEP = 0.001;
 // Graph nodes and labels are drawn at NODE_SCREEN_SCALE screen pixels per node unit (capped for tiny canvases).
 const NODE_SCREEN_SCALE = 0.9;
@@ -42,7 +42,7 @@ async function request(path, options = {}) {
   const response = await fetch(`${BASE}${path}`, {
     headers: {
       ...(fetchOptions.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(password ? { "X-Demo-Password": password } : {}),
+      ...(password ? { "X-App-Password": password } : {}),
       ...(adminPassword ? { "X-Admin-Password": adminPassword } : {}),
       ...headers,
     },
@@ -234,7 +234,7 @@ function App() {
   const view = route.view;
   const [password, setPassword] = useState(() => window.sessionStorage.getItem(PASSWORD_STORAGE_KEY) || "");
   const [authError, setAuthError] = useState("");
-  // Admin is for the demo team: it needs its own password, and its link stays hidden until unlocked.
+  // Admin is for the CaPE team: it needs its own password, and its link stays hidden until unlocked.
   const [adminPassword, setAdminPassword] = useState(() => window.sessionStorage.getItem(ADMIN_PASSWORD_STORAGE_KEY) || "");
   const [adminError, setAdminError] = useState("");
 
@@ -248,7 +248,7 @@ function App() {
   function handleUnauthorized() {
     window.sessionStorage.removeItem(PASSWORD_STORAGE_KEY);
     setPassword("");
-    setAuthError("That password did not unlock the demo.");
+    setAuthError("That password did not unlock the app.");
   }
 
   function handleAdminRejected(message) {
@@ -442,7 +442,7 @@ function AdminGate({ error, onSubmit }) {
   return (
     <form className="auth-panel" onSubmit={(event) => { event.preventDefault(); if (value.trim()) onSubmit(value); }}>
       <div className="panel-title"><BarChart3 size={16} /> Admin access</div>
-      <p>Admin is for the demo team: run monitoring, the activity log, display defaults and demo tools. Enter the admin password to continue.</p>
+      <p>Admin is for the CaPE team: run monitoring, the activity log, display defaults and run controls. Enter the admin password to continue.</p>
       <input type="password" value={value} onChange={(event) => setValue(event.target.value)} autoComplete="off" autoFocus aria-label="Admin password" />
       {error ? <div className="auth-error" role="alert">{error}</div> : null}
       <button type="submit">Unlock Admin</button>
@@ -460,11 +460,11 @@ function PasswordGate({ error, onSubmit }) {
 
   return (
     <form className="auth-panel" onSubmit={submit}>
-      <div className="panel-title"><BrainCircuit size={16} /> Demo access</div>
-      <p>Enter the demo password to continue.</p>
-      <input type="password" value={value} onChange={(event) => setValue(event.target.value)} autoComplete="current-password" autoFocus aria-label="Demo password" />
+      <div className="panel-title"><BrainCircuit size={16} /> Access</div>
+      <p>Enter the app password to continue.</p>
+      <input type="password" value={value} onChange={(event) => setValue(event.target.value)} autoComplete="current-password" autoFocus aria-label="App password" />
       {error ? <div className="auth-error">{error}</div> : null}
-      <button type="submit">Unlock demo</button>
+      <button type="submit">Unlock</button>
     </form>
   );
 }
@@ -484,7 +484,7 @@ function SetupDashboard({ state, busy, startDiscovery, previewDataset }) {
 }
 
 function RunSettings({ state, busy, startDiscovery, previewDataset }) {
-  const sessionConfig = state.config?.session || state.settings || {};
+  const sessionConfig = state.settings || {};
   const fields = SESSION_FIELDS;
   const [step, setStep] = useState("select");
   const [stage, setStage] = useState("data");
@@ -551,7 +551,7 @@ function RunSettings({ state, busy, startDiscovery, previewDataset }) {
   useEffect(() => {
     if (dirty) return;
     setDraft(draftFromValues(fields, sessionConfig));
-  }, [dirty, fields, state.config?.session, state.settings]);
+  }, [dirty, fields, state.settings]);
 
   function edit(setter) {
     return (value) => {
@@ -1311,7 +1311,7 @@ function feedbackSummary(before, next, item) {
   const message = action === "remove" ? `Removed review: ${a} / ${b}.` : answer === -1 ? `Skipped: ${a} / ${b}. You can revisit this pair in Session reviews.` : `${prefix}: ${relationship}.`;
   const directed = answer === 0 ? [source, target] : answer === 1 ? [target, source] : null;
   const belief = pairBeliefs(next, source, target)[answer];
-  const threshold = next.config?.highlighting?.min_link_probability ?? next.highlighting?.min_link_probability ?? DEFAULT_HIGHLIGHTING.min_link_probability;
+  const threshold = next.highlighting?.min_link_probability ?? DEFAULT_HIGHLIGHTING.min_link_probability;
   const hidden = action !== "remove" && mode === "soft" && directed && !(next.edges || []).some((edge) => edge.source === directed[0] && edge.target === directed[1]);
   const visibility = !hidden ? "" : belief < threshold ? "Your answer is saved. This link remains below the graph’s display threshold."
     : "Your answer is saved. This link is not shown in the current graph view.";
@@ -1620,7 +1620,7 @@ function ResetOverlay({ progress }) {
 }
 
 function ConfigEditor({ state, busy, updateConfig }) {
-  const highlighting = state.config?.highlighting || state.highlighting || DEFAULT_HIGHLIGHTING;
+  const highlighting = state.highlighting || DEFAULT_HIGHLIGHTING;
   return (
     <ConfigForm title="Display defaults" fields={HIGHLIGHTING_FIELDS} values={highlighting} busy={busy} onSave={(values) => updateConfig({ highlighting: values })}>
       <p className="control-description">Shared defaults for the Expert graph’s context view. Experts can adjust their own view locally.</p>
@@ -2120,7 +2120,7 @@ function PreprocessingReport({ dataset, expanded = false, proposed = false }) {
 
 function SetupInfo({ state, showPreprocessing = true }) {
   const dataset = state.dataset;
-  const session = state.config?.session || state.settings || {};
+  const session = state.settings || {};
   if (!dataset) {
     return <div className="panel">
       <div className="panel-title"><Info size={16} /> Current run</div>

@@ -1,24 +1,25 @@
-# CaPE demo user guide
+# CaPE app user guide
 
 CaPE builds a causal graph, a diagram of which variables directly affect which, from two sources: data you upload
 and the judgement of domain experts. It first uses ArrowFM, a pretrained causal-discovery model, to learn many
 possible graphs from the data. It then asks experts about
 the pairs of variables it is least sure of, and updates its beliefs after every answer.
+To learn more about the method, see the [CaPE project page](https://csiro-funml.github.io/CaPE/).
 
-This guide walks through the demo in a web browser. To install and start the demo, see
-[INSTALL.md](INSTALL.md) and [README.md](README.md#running-the-demo).
+This guide walks through the app in a web browser. To install and start the app, see
+[INSTALL.md](INSTALL.md) and [README.md](README.md#running-the-app).
 
 > **Note:** The data in this guide's screenshots and examples is for demonstration only. It is a made-up wellbeing
 > dataset generated for this guide. Its variables, values and the links found in it are not real study results and
 > say nothing about real causes of wellbeing.
 
-The demo has three tabs:
+The app has three tabs:
 
 | Tab | Who uses it | What it's for |
 | --- | --- | --- |
 | **Setup** | Whoever runs the session | Upload data, choose settings, and start a run |
 | **Expert** | Domain experts | Answer the system's questions, review any relationship, see and export results |
-| **Admin** | The demo team | Watch progress, read the activity log and restart the run |
+| **Admin** | The CaPE team | Watch progress, read the activity log and restart the run |
 
 ## Contents
 
@@ -33,15 +34,16 @@ The demo has three tabs:
 
 ## Before you start
 
-You need a link and a password from whoever runs the demo:
+You need a link and a password from whoever runs the app:
 
 - **One shared session:** links end in `/setup`, `/expert` and `/admin`, for example
   `http://127.0.0.1:5173/expert`.
 - **One session per user:** each user gets a workspace link such as `http://127.0.0.1:5173/w/3f9a1c2b/setup`.
   Swap the last part for `expert` or `admin` to reach the other tabs of the same workspace.
 
-The first time you open a link, enter the **demo password** and choose **Unlock demo**. Admin has a separate
-admin password and doesn't appear in the navigation until you open its link.
+When you open a link, enter the **app password** and choose **Unlock**. The browser remembers it only for that tab,
+so a new tab or window asks again. Admin has a separate admin password and doesn't appear in the navigation until you
+open its link.
 
 Keep in mind:
 
@@ -49,14 +51,15 @@ Keep in mind:
   a new run clears all answers for everyone connected.
 - **Runs live in memory.** If the server restarts, the uploaded data and the run are gone and Setup waits for a new
   upload. [Export](#export-files) anything you want to keep. The server still keeps a log of every expert answer
-  for the demo team.
+  for the CaPE team.
 - Use a recent desktop browser. Expert also works on a phone or tablet, with the question panel at the bottom of
   the screen.
 
 ## Prepare your data
 
 Upload one CSV file. Each row is one observation, such as a participant or a day. Each column is one variable,
-which becomes a node in the graph.
+which becomes a node in the graph. To try the app without data of your own, whoever runs it can make an example
+data set and metadata file (see [Example data](README.md#example-data)).
 
 | Requirement | Limit |
 | --- | --- |
@@ -65,7 +68,7 @@ which becomes a node in the graph.
 | Columns | 2 to 50 variables, with unique names |
 | File size | Up to 10 MiB |
 
-The demo prepares the data for you, and shows each step before anything runs:
+The app prepares the data for you, and shows each step before anything runs:
 
 - **Non-numeric columns are dropped**, such as text IDs or categories like `"male"`/`"female"`. Categories are not
   converted to numbers, so encode them yourself if you need them.
@@ -75,7 +78,7 @@ The demo prepares the data for you, and shows each step before anything runs:
 - **Every column is standardised** to mean 0 and standard deviation 1.
 
 Remove **numeric ID columns**, such as participant numbers, before uploading, or leave them out of the metadata file
-below. The demo can't tell them apart from real measurements and would treat them as a variable.
+below. The app can't tell them apart from real measurements and would treat them as a variable.
 
 ### Optional: names and descriptions for your variables
 
@@ -103,8 +106,8 @@ choose **Run causal discovery** at the end.
 
 ### Step 1: Data
 
-Under **Observational CSV File**, choose your data file. Select the metadata file at the same time, or add it under
-**Metadata CSV (Optional)**. The files are checked straight away and a **Data preview** appears:
+Under **Observational CSV file**, choose your data file. Select the metadata file at the same time, or add it under
+**Metadata CSV (optional)**. The files are checked straight away and a **Data preview** appears:
 
 ![The Data step after uploading a CSV and its metadata file](docs/images/setup-data.png)
 
@@ -121,7 +124,7 @@ If the upload fails, the message says why. Fix the file and choose it again, or 
 ### Step 2: Model and settings
 
 The discovery model is always **ArrowFM**, a pretrained neural network for causal discovery. It predicts how
-likely each direct link is and which variables tend to come first, and the demo samples its candidate graphs from
+likely each direct link is and which variables tend to come first, and the app samples its candidate graphs from
 those predictions.
 
 ![The Model and settings step, with two settings groups expanded](docs/images/setup-model.png)
@@ -141,7 +144,7 @@ Choose **Review run**.
 ### Step 3: Review and run
 
 Check the summary of data, model, budget and particles, then choose **Run causal discovery**. If a run already
-exists, the demo asks you to confirm first, because **a new run clears every expert's answers**.
+exists, the app asks you to confirm first, because **a new run clears every expert's answers**.
 
 Discovery takes a second or two for a few hundred rows. The largest uploads (10,000 rows of 50 variables) can take
 about a minute. Every connected browser shows its progress.
@@ -265,7 +268,7 @@ answer replaces the earlier one, and you can also remove a review completely. Th
 history.
 
 > **Warning: changes and Must hold rules get slower as a run goes on.** Changing or removing a review, and saving
-> any Must hold rule, makes the demo recalculate the model from every answer given so far. With the default settings
+> any Must hold rule, makes the app recalculate the model from every answer given so far. With the default settings
 > on a typical laptop that takes roughly a second per earlier answer: about half a minute after 40 answers, and up to
 > a couple of minutes for a Must hold rule. New answers and new suggestions stay quick.
 >
@@ -307,7 +310,7 @@ Choose **Export graph** (beside the graph) or **Export results** to download the
 | **Beliefs and reviews · JSON** | A snapshot of everything shown: probabilities, reviews, labels and run details | Archiving the session |
 
 Probabilities show how strongly the model believes a direct link exists, not how big the effect is. Exports
-contain no raw data and can't be loaded back into the demo to continue a run. If someone changes the run while the
+contain no raw data and can't be loaded back into the app to continue a run. If someone changes the run while the
 export dialog is open, choose **Refresh export snapshot** to include the change.
 
 ## Monitor the run in Admin
@@ -348,10 +351,10 @@ Open the Admin link, enter the admin password and choose **Unlock Admin**.
 | Setup has no data after it worked before | The server restarted, which discards uploads and runs. Upload the data again. |
 | The upload is rejected | The message gives the reason: file too large, too few usable numeric columns, a malformed row, or a metadata file that is named wrongly or lists a column twice. The active run is unaffected. |
 | A variable is missing from the preview | Expand **Proposed preprocessing** to see why it was dropped. With a metadata file, check that its `Column` value matches the header exactly. |
-| Discovery fails with an ArrowFM error | The server can't run ArrowFM: it isn't installed, or it couldn't download its weights. The active run is unaffected. Whoever runs the demo can fix it (see [INSTALL.md](INSTALL.md#troubleshooting)). |
+| Discovery fails with an ArrowFM error | The server can't run ArrowFM: it isn't installed, or it couldn't download its weights. The active run is unaffected. Whoever runs the app can fix it (see [INSTALL.md](INSTALL.md#troubleshooting)). |
 | A Must hold review won't save | Together with other Must hold rules it would make a cycle, which the message names. See [Review any relationship yourself](#review-any-relationship-yourself). |
 | The graph or question changed without you doing anything | Someone else on the same link answered or changed a review. Everyone on a link shares one run. |
 | **Updating the graph…** runs for a minute or more | Someone changed or removed a review, or saved a Must hold rule, late in the run. These take longer the more answers there are. Wait for it to finish (see [Changing or removing a review](#changing-or-removing-a-review)). |
-| **Connection interrupted** appears for a while, then goes away | Another expert's change is being applied, and everyone on the link waits until it's done. If an answer you saved meanwhile was refused with "The shared session changed", check the question and save it again. If the message doesn't go away after a few minutes, use **Retry connection** or ask whoever runs the demo. |
+| **Connection interrupted** appears for a while, then goes away | Another expert's change is being applied, and everyone on the link waits until it's done. If an answer you saved meanwhile was refused with "The shared session changed", check the question and save it again. If the message doesn't go away after a few minutes, use **Retry connection** or ask whoever runs the app. |
 | Admin isn't in the navigation | Open the Admin link directly and enter the admin password. |
-| The page can't connect on a workspace link | The workspace ID in the link is wrong, or the demo isn't running. Check the link with whoever runs the demo. |
+| The page can't connect on a workspace link | The workspace ID in the link is wrong, or the app isn't running. Check the link with whoever runs the app. |

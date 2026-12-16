@@ -6,12 +6,12 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from cape_wellbeing import main
-from cape_wellbeing.config import (
+from cape_app import main
+from cape_app.config import (
     ADMIN_PASSWORD_HEADER, DEFAULT_WORKSPACE_ID, EVENT_LOG_DIR_ENV_VAR, WORKSPACE_ID_ENV_VAR, load_backend_config,
 )
-from cape_wellbeing.event_log import EventLog
-from cape_wellbeing.session import CapeDemoSession, DemoConfig
+from cape_app.event_log import EventLog
+from cape_app.session import CapeSession, SessionConfig
 from sample_data import sample_bundle
 
 SMALL = {"particles": 10, "screen_k": 5, "budget": 2}
@@ -26,10 +26,10 @@ def logged(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(logged, monkeypatch):
-    monkeypatch.setattr(main, "session", CapeDemoSession(DemoConfig(**SMALL), sample_bundle()))
+    monkeypatch.setattr(main, "session", CapeSession(SessionConfig(**SMALL), sample_bundle()))
     monkeypatch.setattr(main, "backend_config", replace(main.backend_config, admin_password="team-only"))
     with TestClient(main.create_app()) as test_client:
-        test_client.headers[main.backend_config.password_header] = main.DEMO_PASSWORD
+        test_client.headers[main.backend_config.password_header] = main.APP_PASSWORD
         yield test_client
 
 

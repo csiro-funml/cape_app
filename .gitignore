@@ -16,6 +16,9 @@ dist/
 .DS_Store
 
 # Written by the start scripts: passwords, expert feedback and workspace IDs, and restart.sh's output
-/demo_passwords.env
+/app_passwords.env
 /event_logs/
 /nohup.out
+
+# Written by examples/bnlearn_data.py
+/examples/data/

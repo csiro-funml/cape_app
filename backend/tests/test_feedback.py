@@ -8,17 +8,17 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from cape_wellbeing import main, session as session_module
-from cape_wellbeing.arrowfm_prior import ArrowDiscovery, ArrowFmDiscoveryResult, orient_skeleton
-from cape_wellbeing.cape.dag_ops import is_acyclic
-from cape_wellbeing.cape.likelihood import answer_log_probabilities
-from cape_wellbeing.cape.particle_posterior import ParticlePosterior
-from cape_wellbeing.config import DemoConfig
-from cape_wellbeing.csv_upload import load_csv_dataset
-from cape_wellbeing.exploration import (
+from cape_app import main, session as session_module
+from cape_app.arrowfm_prior import ArrowDiscovery, ArrowFmDiscoveryResult, orient_skeleton
+from cape_app.cape.dag_ops import is_acyclic
+from cape_app.cape.likelihood import answer_log_probabilities
+from cape_app.cape.particle_posterior import ParticlePosterior
+from cape_app.config import SessionConfig
+from cape_app.csv_upload import load_csv_dataset
+from cape_app.exploration import (
     LINKED, ExpertHistoryLikelihood, arrow_block_distribution, explore, fresh_log_acceptance,
 )
-from cape_wellbeing.session import CapeDemoSession, StaleFeedbackError
+from cape_app.session import CapeSession, StaleFeedbackError
 
 
 DATA = b"a,b,c\n1,3,4\n2,1,2\n3,5,7\n4,2,3\n5,6,9\n"
@@ -38,8 +38,8 @@ def arrow_session(monkeypatch):
         )
 
     monkeypatch.setattr(session_module, "make_q0_particles_arrowfm", discover)
-    session = CapeDemoSession(
-        DemoConfig(particles=40, rejuvenate_steps=1,
+    session = CapeSession(
+        SessionConfig(particles=40, rejuvenate_steps=1,
                    beta_edge=2, beta_dir=2, ess_threshold=0, budget=1, seed=17),
         load_csv_dataset(DATA, "feedback.csv"),
     )
@@ -99,7 +99,7 @@ def test_reversal_and_conflicting_cycle_stay_acyclic(arrow_session):
 
 def test_revision_matches_replay_of_only_active_evidence(arrow_session):
     revised = arrow_session
-    reference = CapeDemoSession(revised.config, revised.bundle)
+    reference = CapeSession(revised.config, revised.bundle)
     submit(revised, answer=2)
     submit(revised, source="b", target="c")
     revised.answer(-1)  # Query/oracle RNG use must not change inference replay.
@@ -138,7 +138,7 @@ def test_failed_revision_preserves_entire_session(arrow_session, monkeypatch):
     weights, graphs, orders = session.posterior.weights.copy(), np.array(session.posterior.particles), np.array(session.orders)
     rng_state = session.rng.bit_generator.state
     request_id = uuid4().hex
-    with mock.patch("cape_wellbeing.session.explore", side_effect=ValueError("inference failed")):
+    with mock.patch("cape_app.session.explore", side_effect=ValueError("inference failed")):
         with pytest.raises(ValueError, match="inference failed"):
             submit(session, answer=2, request_id=request_id)
     assert session.state() == before
@@ -163,7 +163,7 @@ def test_resampling_preserves_latent_orders(arrow_session):
 
 
 def test_manual_budget_and_skipped_pairs():
-    session = CapeDemoSession(DemoConfig(particles=8, budget=1, screen_k=1, rejuvenate_steps=0),
+    session = CapeSession(SessionConfig(particles=8, budget=1, screen_k=1, rejuvenate_steps=0),
                               load_csv_dataset(DATA, "data.csv"))
     query = session.current_query.copy()
     state = session.answer(-1)
@@ -175,7 +175,7 @@ def test_manual_budget_and_skipped_pairs():
 
 
 def test_manual_displaces_query_and_next_questions_use_remaining_pairs():
-    session = CapeDemoSession(DemoConfig(particles=8, budget=10, screen_k=1, rejuvenate_steps=0),
+    session = CapeSession(SessionConfig(particles=8, budget=10, screen_k=1, rejuvenate_steps=0),
                               load_csv_dataset(DATA, "data.csv"))
     original = session.current_query.copy()
     submit(session, source=original["source"], target=original["target"])
@@ -198,7 +198,7 @@ def test_api_guards_validation_metadata_and_retry(arrow_session, monkeypatch):
         payload = dict(source="a", target="b", answer=0, run_id=arrow_session.run_id,
                        revision=0, request_id="manual-1")
         assert client.post("/api/feedback", json=payload).status_code == 401
-        client.headers[main.backend_config.password_header] = main.DEMO_PASSWORD
+        client.headers[main.backend_config.password_header] = main.APP_PASSWORD
         for change in ({"source": "missing"}, {"target": "a"}):
             assert client.post("/api/feedback", json={**payload, **change}).status_code == 400
         assert client.post("/api/feedback", json={**payload, "answer": -1}).status_code == 422
@@ -248,7 +248,7 @@ def test_likelihood_extremes_and_zero_support_do_not_reset_weights():
 def enumerated_reference():
     pairs = list(combinations(range(3), 2))
     discovery = ArrowDiscovery(np.array([[0, .15, .4], [.15, 0, .35], [.4, .35, 0]]), np.array([.4, -.3, .1]))
-    config = DemoConfig(beta_edge=.15, beta_dir=.2, rejuvenate_steps=1, particles=1)
+    config = SessionConfig(beta_edge=.15, beta_dir=.2, rejuvenate_steps=1, particles=1)
     history = [(0, 1, 0), (1, 2, 2)]
     likelihood = ExpertHistoryLikelihood(history, config)
     states = []
@@ -310,7 +310,7 @@ def test_sampled_marginals_match_enumerated_reference():
 
 
 def test_linked_answer_is_the_link_level_of_the_hierarchical_expert_model():
-    config = DemoConfig(beta_edge=3, beta_dir=7)
+    config = SessionConfig(beta_edge=3, beta_dir=7)
     graphs = np.zeros((4, 2, 2))
     graphs[1, 0, 1] = graphs[2, 1, 0] = 0.4  # one direction or the other, same strength
     graphs[3, 0, 1] = 0.05  # a weak link
@@ -338,7 +338,7 @@ def test_linked_answer_raises_link_belief_without_choosing_a_direction(arrow_ses
 def test_linked_answer_is_soft_only_and_keeps_its_meaning_when_the_pair_is_reversed(arrow_session, monkeypatch):
     monkeypatch.setattr(main, "session", arrow_session)
     with TestClient(main.create_app()) as client:
-        client.headers[main.backend_config.password_header] = main.DEMO_PASSWORD
+        client.headers[main.backend_config.password_header] = main.APP_PASSWORD
         payload = dict(source="b", target="a", answer=LINKED, run_id=arrow_session.run_id,
                        revision=0, request_id="linked")
         hard = client.post("/api/feedback", json={**payload, "mode": "hard", "request_id": "linked-hard"})

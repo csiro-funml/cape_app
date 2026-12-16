@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CaPE demo access check</title>
-  <!-- Served on its own by the web server (see "Access check page" in README.md), so it loads even when the demo is down. -->
+  <title>CaPE app access check</title>
+  <!-- Served on its own by the web server (see "Access check page" in README.md), so it loads even when the app is down. -->
   <style>
     :root {
       color-scheme: light;
@@ -47,9 +47,9 @@
           <circle cx="22" cy="22" r="22" fill="#d9f2ee"/>
           <path d="M13 22.5l6 6 12-13" fill="none" stroke="#0f766e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <h1>You can reach the CaPE demo</h1>
+        <h1>You can reach the CaPE app</h1>
       </div>
-      <p>If you can read this page, your network can connect to the CaPE demo server. There is nothing else to do for now.</p>
+      <p>If you can read this page, your network can connect to the CaPE app server. There is nothing else to do for now.</p>
       <p class="muted" id="checked" hidden></p>
 
       <div class="browser" id="browser" hidden></div>
@@ -59,12 +59,12 @@
     var checked = document.getElementById("checked");
     checked.textContent = "Checked " + new Date().toLocaleString() + ".";
     checked.hidden = false;
-    // The demo needs AbortSignal.timeout (Chrome/Edge 103+, Firefox 100+, Safari 16+).
+    // The app needs AbortSignal.timeout (Chrome/Edge 103+, Firefox 100+, Safari 16+).
     var browser = document.getElementById("browser");
     if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-      browser.textContent = "Your browser is recent enough to run the demo.";
+      browser.textContent = "Your browser is recent enough to run the app.";
     } else {
-      browser.textContent = "Your browser may be too old to run the demo. Please use a recent version of Chrome, Edge, Firefox or Safari.";
+      browser.textContent = "Your browser may be too old to run the app. Please use a recent version of Chrome, Edge, Firefox or Safari.";
       browser.className = "browser old";
     }
     browser.hidden = false;

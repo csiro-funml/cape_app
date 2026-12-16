@@ -1,5 +1,5 @@
 """A bounded, public preview of a dataset, without discovery: a few standardized rows."""
-from cape_wellbeing.datasets import DatasetBundle
+from cape_app.datasets import DatasetBundle
 
 
 def dataset_preview(bundle: DatasetBundle) -> dict:

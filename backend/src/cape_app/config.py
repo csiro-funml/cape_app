@@ -7,15 +7,15 @@ from pathlib import Path
 from typing import Any
 
 
-CONFIG_ENV_VAR = "CAPE_DEMO_CONFIG"
-PASSWORD_ENV_VAR = "CAPE_DEMO_PASSWORD"
-# Admin is for the demo team. Without an admin password, Admin-only routes are disabled.
-ADMIN_PASSWORD_ENV_VAR = "CAPE_DEMO_ADMIN_PASSWORD"
+CONFIG_ENV_VAR = "CAPE_APP_CONFIG"
+PASSWORD_ENV_VAR = "CAPE_APP_PASSWORD"
+# Admin is for the CaPE team. Without an admin password, Admin-only routes are disabled.
+ADMIN_PASSWORD_ENV_VAR = "CAPE_APP_ADMIN_PASSWORD"
 ADMIN_PASSWORD_HEADER = "x-admin-password"
 # Where each backend appends its workspace's event log (see event_log.py). Unset, nothing is logged.
-EVENT_LOG_DIR_ENV_VAR = "CAPE_DEMO_EVENT_LOG_DIR"
-# start_multi_demo.sh gives each backend its workspace ID; a single backend logs as DEFAULT_WORKSPACE_ID.
-WORKSPACE_ID_ENV_VAR = "CAPE_DEMO_WORKSPACE_ID"
+EVENT_LOG_DIR_ENV_VAR = "CAPE_APP_EVENT_LOG_DIR"
+# start_multi_app.sh gives each backend its workspace ID; a single backend logs as DEFAULT_WORKSPACE_ID.
+WORKSPACE_ID_ENV_VAR = "CAPE_APP_WORKSPACE_ID"
 DEFAULT_WORKSPACE_ID = "default"
 DEFAULT_CONFIG_PATH = Path(__file__).with_name("config.json")
 DEFAULT_CORS_ALLOW_ORIGINS = (
@@ -47,7 +47,7 @@ def _require_number(
 
 
 @dataclass(frozen=True)
-class DemoConfig:
+class SessionConfig:
     particles: int = 500
     budget: int = 40
     screen_k: int = 200
@@ -78,17 +78,18 @@ class HighlightingConfig:
 
 @dataclass(frozen=True)
 class BackendConfig:
-    config_path: str = str(DEFAULT_CONFIG_PATH)
-    demo_password: str = "cape-demo"
+    app_password: str = "cape-app"
     admin_password: str | None = None
-    password_header: str = "x-demo-password"
+    password_header: str = "x-app-password"
     cors_allow_origins: tuple[str, ...] = DEFAULT_CORS_ALLOW_ORIGINS
     cors_allow_credentials: bool = True
     cors_allow_methods: tuple[str, ...] = ("*",)
     cors_allow_headers: tuple[str, ...] = ("*",)
     event_log_dir: str | None = None
     workspace_id: str = DEFAULT_WORKSPACE_ID
-    session: DemoConfig = DemoConfig()
+    # Memory and time grow with particles, so cap what Setup or the API may ask for.
+    max_particles: int = 2000
+    session: SessionConfig = SessionConfig()
     highlighting: HighlightingConfig = HighlightingConfig()
 
 
@@ -96,15 +97,15 @@ def load_backend_config(path: str | Path | None = None) -> BackendConfig:
     config_path = Path(path or os.environ.get(CONFIG_ENV_VAR, DEFAULT_CONFIG_PATH))
     raw = _load_json_object(config_path) if config_path.exists() else {}
     config = BackendConfig(
-        config_path=str(config_path),
-        demo_password=str(raw.get("demo_password", BackendConfig.demo_password)),
+        app_password=str(raw.get("app_password", BackendConfig.app_password)),
         admin_password=raw.get("admin_password") or None,
         password_header=str(raw.get("password_header", BackendConfig.password_header)).lower(),
         cors_allow_origins=_tuple_of_str(raw.get("cors_allow_origins", DEFAULT_CORS_ALLOW_ORIGINS)),
         cors_allow_credentials=bool(raw.get("cors_allow_credentials", BackendConfig.cors_allow_credentials)),
         cors_allow_methods=_tuple_of_str(raw.get("cors_allow_methods", BackendConfig.cors_allow_methods)),
         cors_allow_headers=_tuple_of_str(raw.get("cors_allow_headers", BackendConfig.cors_allow_headers)),
-        session=dataclass_from_mapping(DemoConfig, raw.get("session", {}), "session"),
+        max_particles=raw.get("max_particles", BackendConfig.max_particles),
+        session=dataclass_from_mapping(SessionConfig, raw.get("session", {}), "session"),
         highlighting=dataclass_from_mapping(
             HighlightingConfig,
             raw.get("highlighting", {}),
@@ -112,9 +113,12 @@ def load_backend_config(path: str | Path | None = None) -> BackendConfig:
         ),
     )
 
+    _require_int("max_particles", config.max_particles, min_value=1)
+    check_particle_limit(config.session, config.max_particles)
+
     env_password = os.environ.get(PASSWORD_ENV_VAR)
     if env_password is not None:
-        config = replace(config, demo_password=env_password)
+        config = replace(config, app_password=env_password)
     env_admin_password = os.environ.get(ADMIN_PASSWORD_ENV_VAR)
     if env_admin_password:
         config = replace(config, admin_password=env_admin_password)
@@ -124,6 +128,11 @@ def load_backend_config(path: str | Path | None = None) -> BackendConfig:
         workspace_id=os.environ.get(WORKSPACE_ID_ENV_VAR) or DEFAULT_WORKSPACE_ID,
     )
     return config
+
+
+def check_particle_limit(session: SessionConfig, max_particles: int) -> None:
+    if session.particles > max_particles:
+        raise ValueError(f"particles must be at most {max_particles}")
 
 
 def _load_json_object(path: Path) -> dict[str, Any]:

@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Guidance for coding agents (Claude Code, Codex, etc.) working on the CaPE demo. Setup, layout, test commands
-and contribution rules live in [README.md](README.md) and are not repeated here. Read the
-[Quick start](README.md#quick-start), [Testing](README.md#testing) and [Contributing](README.md#contributing)
-sections before changing code. [INSTALL.md](INSTALL.md) covers installation and dependencies,
-[docs/reference.md](docs/reference.md) describes how the demo behaves, and [USER_GUIDE.md](USER_GUIDE.md) is the
-end-user walkthrough: update it and its screenshots in `docs/images/` when a change alters what users see or do.
+Guidance for coding agents (Claude Code, Codex, etc.) working on the CaPE app. Setup, layout and test commands
+live in [README.md](README.md), and contribution rules, including which docs to update, in
+[CONTRIBUTING.md](CONTRIBUTING.md). They are not repeated here. Read the [Quick start](README.md#quick-start) and
+[Testing](README.md#testing) sections and CONTRIBUTING.md before changing code. [INSTALL.md](INSTALL.md) covers
+installation and dependencies, [docs/reference.md](docs/reference.md) describes how the app behaves, and
+[USER_GUIDE.md](USER_GUIDE.md) is the end-user walkthrough.
 
 ## Coding principles
 
@@ -24,11 +24,9 @@ end-user walkthrough: update it and its screenshots in `docs/images/` when a cha
 
 ## Before you call a change done
 
-- Run the checks in [README.md#testing](README.md#testing) for every area you touched, and add or update
-  tests for new behaviour and bug fixes.
-- For UI changes, look at the result in the running app (`./start_demo.sh`), not just the build. If you
+- Meet the testing and docs rules in [CONTRIBUTING.md](CONTRIBUTING.md).
+- For UI changes, look at the result in the running app (`./start_app.sh`), not just the build. If you
   can't, say so.
 - Report results honestly. If a test fails, say so and include the output. If a failure might predate your
   change, confirm it (e.g. `git stash`, rerun, `git stash pop`) instead of assuming. List any verification
   step you skipped.
-- Update the docs in the same change when behaviour, config or setup changes.

@@ -6,7 +6,7 @@ import numpy as np
 
 
 _ARROWFM_INSTALL_HINT = (
-    "ArrowFM is not installed. Reinstall the backend from the demo's folder with: pip install -e ./backend "
+    "ArrowFM is not installed. Reinstall the backend from the app's folder with: pip install -e ./backend "
     "(see INSTALL.md). "
     "ArrowFM also downloads pretrained weights from Hugging Face at runtime, "
     "so the machine running the backend needs network access the first time it is used."

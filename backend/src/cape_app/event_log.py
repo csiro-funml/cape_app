@@ -18,7 +18,7 @@ class EventLog:
         self.workspace = workspace
         self.path = Path(directory) / f"{workspace}.jsonl" if directory else None
         if self.path is not None:
-            # Expert answers may be unpublished research data, so keep them private to the demo's user.
+            # Expert answers may be unpublished research data, so keep them private to the app's user.
             self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._lock = threading.Lock()
 

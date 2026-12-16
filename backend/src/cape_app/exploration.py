@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from cape_wellbeing.arrowfm_prior import orient_skeleton
-from cape_wellbeing.cape.likelihood import answer_log_probabilities
-from cape_wellbeing.constraints import constraint_mask
+from cape_app.arrowfm_prior import orient_skeleton
+from cape_app.cape.likelihood import answer_log_probabilities
+from cape_app.constraints import constraint_mask
 
 
 # Soft answer "there is a direct link, direction unsure". The expert model is
