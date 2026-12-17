@@ -21,7 +21,7 @@ You need Python 3.11 or newer, Node.js 18, 20 or 22+ with npm, and network acces
 
 ```bash
 python3.12 -m venv .venv
-# Linux without an NVIDIA GPU only: CPU-only PyTorch, a much smaller download. Skip this line on macOS or to use a GPU.
+# Linux only: CPU-only PyTorch, a much smaller download. The app runs ArrowFM on the CPU. Skip this line on macOS.
 .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -e './backend[dev]'
 (cd frontend && npm ci)
@@ -68,6 +68,11 @@ The app password defaults to `cape-app`. Set `CAPE_APP_PASSWORD` to choose your 
 and has its own password, `CAPE_APP_ADMIN_PASSWORD`. Without one, the script makes a new random admin password
 each time it starts. Regular users don't see the Admin link: open `/admin` directly and enter the admin password to
 unlock it for that browser tab.
+
+**Give the app password only to people you trust with the run.** Besides answering questions, anyone with it can use
+Setup to upload new data, restart discovery or change the settings, and each of these clears every answer given in
+that workspace. To keep experts' runs apart, give each one their own workspace link (see
+[Several users at once](#several-users-at-once)).
 
 The frontend accepts connections from this machine only, by default. To let other people use the app, put a web
 server such as Caddy in front of it (see [Access check page](#access-check-page)), or set
