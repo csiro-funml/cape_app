@@ -378,10 +378,16 @@ The app's constants and default settings differ from those of the paper and its 
 
 **Why.** The paper's starting distributions produce weighted graphs: ridge-regression coefficients from bootstrap
 samples (Sachs, CausalBench), or weights drawn from [0.5, 1.5] (synthetic graphs). Its experiments also simulate a
-near-perfect expert, described in Appendix H as "a highly informative expert". ArrowFM produces 0/1 graphs. With
-the paper's ε and γ, a present edge then scores `log(10) ≈ +2.3` and an absent one `log(1e-6) ≈ −13.8`, and β only
-scales these lopsided scores. No β gives a believable expert: each answer is treated as near-certain, or one kind
-of answer becomes almost meaningless.
+near-perfect expert, described in Appendix G.4 as "a highly informative expert". ArrowFM instead outputs
+probabilities: how likely each pair is to be directly linked, and scores for which variables tend to come first. The
+app uses these as the starting distribution (the paper's `q0(W | X)`) and samples 0/1 graphs from it (see
+[ArrowFM](#arrowfm)). The probabilities can't be used as the expert model's weights. There, `W` is one candidate
+graph and its weights are effect sizes, while ArrowFM's probabilities describe its uncertainty about which graph is
+true. Used as weights they would count the data twice: `q0` already gives less weight to graphs with unlikely links,
+and the expert model would then treat those links as weak as well. ArrowFM gives no effect sizes, so the app's
+graphs are 0/1. With the paper's ε and γ, a present edge then scores `log(10) ≈ +2.3` and an absent one
+`log(1e-6) ≈ −13.8`, and β only scales these lopsided scores. No β gives a believable expert: each answer is
+treated as near-certain, or one kind of answer becomes almost meaningless.
 
 | β (paper's ε and γ) | Expert says "no link" when there is one | Says "link" when there isn't | Gets the direction wrong |
 | --- | --- | --- | --- |

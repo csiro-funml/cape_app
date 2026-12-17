@@ -7,8 +7,8 @@ import numpy as np
 # The constants of the paper's direction score, equation (1) of Bonilla, Zhao and Steinberg (ICML 2026):
 #     s_ij = g(|W_ij| / gamma) with g(u) = log(epsilon + u), and lambda = 0.
 # WEIGHT_SCALE is the paper's gamma and EPSILON its epsilon. The paper and its code use gamma = 0.1 and
-# epsilon = 1e-6, chosen for weighted graphs. ArrowFM gives 0/1 graphs, for which those values make every
-# expert answer near-certain whatever beta_edge and beta_dir are. These values make a present edge
+# epsilon = 1e-6, chosen for weighted graphs. The app samples 0/1 graphs from ArrowFM, for which those values
+# make every expert answer near-certain whatever beta_edge and beta_dir are. These values make a present edge
 # (|W_ij| = 1) score +1 and an absent one -1, so that sigmoid(beta_edge) is the chance the expert is right
 # about whether there is a link, and sigmoid(2 * beta_dir) the chance they are right about its direction.
 # See "Expert answer model" in docs/reference.md.

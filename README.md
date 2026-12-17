@@ -6,8 +6,9 @@ expert's answers about which variables directly affect which. It has three tabs:
 
 The CaPE method, its paper (*Causal Preference Elicitation*, ICML 2026) and its research code are on the
 [CaPE project page](https://csiro-funml.github.io/CaPE/). The app uses the paper's expert answer model, with
-constants and default settings chosen for ArrowFM's 0/1 graphs. [Expert answer model](docs/reference.md#expert-answer-model)
-explains how this and other parts of the app differ from the paper's code.
+constants and default settings chosen for the 0/1 graphs it samples from ArrowFM.
+[Expert answer model](docs/reference.md#expert-answer-model) explains how this and other parts of the app differ
+from the paper's code.
 
 | Document | What it covers |
 | --- | --- |
