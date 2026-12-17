@@ -140,7 +140,7 @@ suit most sessions. The ones you're most likely to change are:
 | **Budget** | Question selection | 40 | How many questions the system asks. Experts can still review any pair themselves after it runs out. |
 | **Particles** | Posterior inference | 500 | How many candidate graphs the model keeps. More gives smoother results but makes discovery and each update slower. |
 | **Seed** | Posterior inference | 123 | The same data, settings and seed give the same discovery result and the same questions. |
-| **Beta Edge** / **Beta Dir** | Expert evidence | 10 | How much weight an expert's answer carries, about whether a link exists and about its direction. Higher means the expert is treated as more reliable. |
+| **Beta Edge** / **Beta Dir** | Expert evidence | 2.94 / 1.47 | How reliable experts are assumed to be, about whether a link exists and about its direction. The defaults mean right 95% of the time; 2.2 / 1.1 means about 90%, and 1.1 / 0.55 about 75%. Higher moves the model more with each answer. |
 
 Choose **Review run**.
 
@@ -198,7 +198,12 @@ from the metadata file appear under the pair.
 "Direct" means not only through other variables in the graph. If exercise affects mood only by improving sleep,
 there is no direct link from exercise to mood, because the path goes Exercise → Sleep → Mood.
 
-Answers are **suggestions**: they shift the model's beliefs but leave room for alternatives. Each saved answer or
+Answers are **suggestions**: strong evidence, but not certainty. With the default settings the model assumes an
+expert is right 95% of the time, so one answer settles an open question (for example, from 37% to about 94%), but
+data that clearly disagree can still leave the pair contested. For something you are certain of, use a
+[Must hold](#review-any-relationship-yourself) rule instead. How the model weighs answers, and how this differs
+from the code published with the CaPE paper, is described in
+[Expert answer model](docs/reference.md#expert-answer-model). Each saved answer or
 skip uses one question from the budget. The system picks the question it expects to learn the most from.
 
 ### After saving
@@ -330,7 +335,7 @@ Open the Admin link, enter the admin password and choose **Unlock Admin**.
   | --- | --- |
   | **ESS** | How many candidate graphs still carry real weight. It falls as answers rule graphs out, and recovers when the model resamples. |
   | **Uncertain links** | Pairs with no answer above 80% belief. This should fall as experts answer. |
-  | **Entropy** | How unpredictable experts' answers to the remaining pairs are, on average. |
+  | **Entropy** | How unpredictable experts' answers to the remaining pairs are, on average. It doesn't fall to zero, because the model allows for expert mistakes. |
   | **Current EIG** | How much the model expects to learn from its next question. |
   | **Volunteered / revisions** | Manual reviews, changes and removals so far. |
   | **Active judgments** | Reviews currently in force, including Must hold rules. |
